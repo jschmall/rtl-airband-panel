@@ -31,7 +31,7 @@ fn to_hz(s: &Scalar, name: &str, path: &str) -> Result<f64> {
     match (s.ty, &s.value) {
         (ScalarType::Float, ScalarValue::Number(n)) => Ok(jsnum::js_round(n * 1e6)),
         (ScalarType::Int | ScalarType::Int64, ScalarValue::Number(n)) => Ok(*n),
-        _ => Err(ConfigError::domain(format!("Expected '{name}' to be numeric"), path)),
+        _ => Err(ConfigError::domain(format!("'{name}' must be a number"), path)),
     }
 }
 
@@ -61,14 +61,14 @@ impl<'a> Reader<'a> {
     fn require_value(&mut self, name: &str) -> Result<&'a Value> {
         match self.find(name) {
             Some(s) => Ok(&s.value),
-            None => Err(self.err(format!("Missing required field '{name}'"))),
+            None => Err(self.err(format!("The setting '{name}' is missing"))),
         }
     }
 
     fn require_scalar(&mut self, name: &str) -> Result<&'a Scalar> {
         match self.require_value(name)? {
             Value::Scalar(s) => Ok(s),
-            _ => Err(self.err(format!("Expected '{name}' to be a scalar"))),
+            _ => Err(self.err(format!("'{name}' must be one value"))),
         }
     }
 
@@ -76,25 +76,25 @@ impl<'a> Reader<'a> {
         match self.find(name) {
             None => Ok(None),
             Some(Setting { value: Value::Scalar(s), .. }) => Ok(Some(s)),
-            Some(_) => Err(self.err(format!("Expected '{name}' to be a scalar"))),
+            Some(_) => Err(self.err(format!("'{name}' must be one value"))),
         }
     }
 
     fn scalar_string(&self, s: &Scalar, name: &str) -> Result<String> {
         match (s.ty, &s.value) {
             (ScalarType::String, ScalarValue::String(v)) => Ok(v.clone()),
-            _ => Err(self.err(format!("Expected '{name}' to be a string"))),
+            _ => Err(self.err(format!("'{name}' must be text"))),
         }
     }
 
     fn scalar_number(&self, s: &Scalar, name: &str) -> Result<f64> {
-        s.as_number().ok_or_else(|| self.err(format!("Expected '{name}' to be numeric")))
+        s.as_number().ok_or_else(|| self.err(format!("'{name}' must be a number")))
     }
 
     fn scalar_bool(&self, s: &Scalar, name: &str) -> Result<bool> {
         match (s.ty, &s.value) {
             (ScalarType::Bool, ScalarValue::Bool(b)) => Ok(*b),
-            _ => Err(self.err(format!("Expected '{name}' to be a boolean"))),
+            _ => Err(self.err(format!("'{name}' must be true or false"))),
         }
     }
 
@@ -137,7 +137,7 @@ impl<'a> Reader<'a> {
     fn require_list(&mut self, name: &str) -> Result<&'a [Value]> {
         match self.require_value(name)? {
             Value::List { items, .. } => Ok(items),
-            _ => Err(self.err(format!("Expected '{name}' to be a list"))),
+            _ => Err(self.err(format!("'{name}' must be a list"))),
         }
     }
 
@@ -145,7 +145,7 @@ impl<'a> Reader<'a> {
         match self.find(name) {
             None => Ok(None),
             Some(Setting { value: Value::List { items, .. }, .. }) => Ok(Some(items)),
-            Some(_) => Err(self.err(format!("Expected '{name}' to be a list"))),
+            Some(_) => Err(self.err(format!("'{name}' must be a list"))),
         }
     }
 
@@ -153,7 +153,7 @@ impl<'a> Reader<'a> {
         match self.find(name) {
             None => Ok(None),
             Some(Setting { value: Value::Group { members }, .. }) => Ok(Some(members)),
-            Some(_) => Err(self.err(format!("Expected '{name}' to be a group"))),
+            Some(_) => Err(self.err(format!("'{name}' must be a group"))),
         }
     }
 
@@ -167,7 +167,7 @@ impl<'a> Reader<'a> {
             None => Ok(None),
             Some(Value::List { items, .. }) => Ok(Some(NumberOrList::Many(number_items(items, name, &self.path)?))),
             Some(Value::Scalar(s)) => Ok(Some(NumberOrList::One(self.scalar_number(s, name)?))),
-            Some(_) => Err(self.err(format!("Expected '{name}' to be a number or a list of numbers"))),
+            Some(_) => Err(self.err(format!("'{name}' must be a number or a list of numbers"))),
         }
     }
 
@@ -176,7 +176,7 @@ impl<'a> Reader<'a> {
             None => Ok(None),
             Some(Value::List { items, .. }) => Ok(Some(NumberOrList::Many(hz_items(items, name, &self.path)?))),
             Some(Value::Scalar(s)) => Ok(Some(NumberOrList::One(to_hz(s, name, &self.path)?))),
-            Some(_) => Err(self.err(format!("Expected '{name}' to be a number or a list of numbers"))),
+            Some(_) => Err(self.err(format!("'{name}' must be a number or a list of numbers"))),
         }
     }
 
@@ -188,7 +188,7 @@ impl<'a> Reader<'a> {
             .map(|(idx, item)| match item {
                 Value::Scalar(Scalar { ty: ScalarType::String, value: ScalarValue::String(v), .. }) => Ok(v.clone()),
                 _ => Err(ConfigError::domain(
-                    format!("Expected '{name}' list item to be a string"),
+                    format!("'{name}' must have only text values"),
                     format!("{}[{idx}]", self.path),
                 )),
             })
@@ -203,7 +203,7 @@ impl<'a> Reader<'a> {
             (ScalarType::Int | ScalarType::Int64 | ScalarType::Float, ScalarValue::Number(n)) => {
                 Ok(Some(NumberOrString::Number(*n)))
             }
-            _ => Err(self.err(format!("Expected '{name}' to be a number or a string"))),
+            _ => Err(self.err(format!("'{name}' must be a number or text"))),
         }
     }
 }
@@ -214,9 +214,7 @@ fn number_items(items: &[Value], name: &str, path: &str) -> Result<Vec<f64>> {
         .enumerate()
         .map(|(idx, item)| match item {
             Value::Scalar(s) if s.as_number().is_some() => Ok(s.as_number().unwrap()),
-            _ => {
-                Err(ConfigError::domain(format!("Expected '{name}' list item to be numeric"), format!("{path}[{idx}]")))
-            }
+            _ => Err(ConfigError::domain(format!("'{name}' must have only numbers"), format!("{path}[{idx}]"))),
         })
         .collect()
 }
@@ -227,9 +225,7 @@ fn hz_items(items: &[Value], name: &str, path: &str) -> Result<Vec<f64>> {
         .enumerate()
         .map(|(idx, item)| match item {
             Value::Scalar(s) => to_hz(s, name, &format!("{path}[{idx}]")),
-            _ => {
-                Err(ConfigError::domain(format!("Expected '{name}' list item to be numeric"), format!("{path}[{idx}]")))
-            }
+            _ => Err(ConfigError::domain(format!("'{name}' must have only numbers"), format!("{path}[{idx}]"))),
         })
         .collect()
 }
@@ -240,7 +236,7 @@ fn group_items<'a>(items: &'a [Value], path: &str) -> Result<Vec<&'a [Setting]>>
         .enumerate()
         .map(|(idx, item)| match item {
             Value::Group { members } => Ok(members.as_slice()),
-            _ => Err(ConfigError::domain("Expected list item to be a group", format!("{path}[{idx}]"))),
+            _ => Err(ConfigError::domain("Each item in this list must be a group", format!("{path}[{idx}]"))),
         })
         .collect()
 }
@@ -289,7 +285,7 @@ pub fn to_domain(ast: &ConfigFile) -> Result<RtlAirbandConfig> {
 
     if let Some(mixers) = r.find("mixers") {
         let Value::Group { members } = &mixers.value else {
-            return Err(ConfigError::domain("Expected 'mixers' to be a group", "$.mixers"));
+            return Err(ConfigError::domain("'mixers' must be a group", "$.mixers"));
         };
         config.mixers = Some(
             members
@@ -298,7 +294,7 @@ pub fn to_domain(ast: &ConfigFile) -> Result<RtlAirbandConfig> {
                     let path = format!("$.mixers.{}", m.name);
                     match &m.value {
                         Value::Group { members } => to_mixer(members, &m.name, path),
-                        _ => Err(ConfigError::domain(format!("Expected mixer '{}' to be a group", m.name), path)),
+                        _ => Err(ConfigError::domain(format!("Mixer '{}' must be a group", m.name), path)),
                     }
                 })
                 .collect::<Result<Vec<_>>>()?,
@@ -351,7 +347,7 @@ fn to_device(g: &[Setting], path: String) -> Result<Device> {
         Some("scan") => Some(DeviceMode::Scan),
         Some(other) => {
             return Err(r.err(format!(
-                "Invalid mode value '{other}' (must be one of: {})",
+                "Mode '{other}' is not valid. Use one of these: {}",
                 type_name_list(&["multichannel", "scan"])
             )));
         }
@@ -373,7 +369,7 @@ fn to_channel(g: &[Setting], path: String) -> Result<Channel> {
     let r = Reader::new(g, path);
     let (has_freqs, has_freq) = (r.has("freqs"), r.has("freq"));
     if has_freqs == has_freq {
-        return Err(r.err("Channel must have exactly one of 'freq' (multichannel) or 'freqs' (scan mode)"));
+        return Err(r.err("A channel must have 'freq' (multichannel) or 'freqs' (scan mode), but not both"));
     }
     if has_freqs {
         to_scan_channel(r).map(Channel::Scan)
@@ -457,7 +453,7 @@ fn to_mixer(g: &[Setting], name: &str, path: String) -> Result<Mixer> {
     let outputs = outputs_of(&mut r)?;
     if let Some(i) = outputs.iter().position(|o| matches!(o, Output::Mixer(_))) {
         return Err(ConfigError::domain(
-            "A mixer's outputs cannot themselves be of type 'mixer'",
+            "A mixer cannot have an output of type 'mixer'",
             format!("{}.outputs[{i}]", r.path),
         ));
     }
@@ -571,7 +567,7 @@ fn to_output(g: &[Setting], path: String) -> Result<Output> {
             if let Some(tls) = r.optional_string("tls")? {
                 out.tls = Some(TlsMode::ALL.into_iter().find(|m| m.as_str() == tls).ok_or_else(|| {
                     let all: Vec<&str> = TlsMode::ALL.iter().map(|m| m.as_str()).collect();
-                    r.err(format!("Invalid tls value '{tls}' (must be one of: {})", type_name_list(&all)))
+                    r.err(format!("TLS value '{tls}' is not valid. Use one of these: {}", type_name_list(&all)))
                 })?);
             }
             out.disable = r.optional_bool("disable")?;
@@ -584,17 +580,15 @@ fn to_output(g: &[Setting], path: String) -> Result<Output> {
                 Some(Value::Scalar(s)) => match (&s.ty, &s.value) {
                     (ScalarType::String, ScalarValue::String(v)) => v.clone(),
                     (_, ScalarValue::Number(n)) => jsnum::to_js_string(*n),
-                    _ => return Err(r.err("Expected 'dest_port' to be a string or number")),
+                    _ => return Err(r.err("'dest_port' must be a number or text")),
                 },
-                _ => return Err(r.err("Missing required field 'dest_port'")),
+                _ => return Err(r.err("The setting 'dest_port' is missing")),
             };
             let bit_depth = r.optional_number("bit_depth")?;
             if let Some(b) = bit_depth
                 && ![8.0, 16.0, 32.0].contains(&b)
             {
-                return Err(
-                    r.err(format!("Invalid bit_depth value '{}' (must be one of: 8, 16, 32)", jsnum::to_js_string(b)))
-                );
+                return Err(r.err(format!("Bit depth '{}' is not valid. Use 8, 16 or 32", jsnum::to_js_string(b))));
             }
             Output::UdpStream(UdpStreamOutput {
                 dest_address,
@@ -619,7 +613,7 @@ fn to_output(g: &[Setting], path: String) -> Result<Output> {
             disable: r.optional_bool("disable")?,
             unknown_settings: Vec::new(),
         }),
-        other => return Err(r.err(format!("Unrecognized output type '{other}'"))),
+        other => return Err(r.err(format!("Output type '{other}' is not valid"))),
     };
     let unknown = r.unknown();
     Ok(with_unknown(output, unknown))

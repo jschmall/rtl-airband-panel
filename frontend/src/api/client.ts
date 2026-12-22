@@ -198,7 +198,7 @@ export class ApiError extends Error {
     public readonly status: number,
     public readonly body: ApiErrorBody
   ) {
-    super(body.error || `Request failed with status ${status}`);
+    super(body.error || `The request failed. Status: ${status}.`);
     this.name = "ApiError";
   }
 }

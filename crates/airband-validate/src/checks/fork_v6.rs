@@ -6,13 +6,13 @@
 
 use airband_config::ast::Setting;
 use airband_config::domain::{Channel, Device, Output, RtlAirbandConfig};
+use airband_config::labels::label;
 
 use crate::constants::{
     AUTO_PPM_DEADBAND_HZ_RANGE, AUTO_PPM_INTERVAL_RANGE, AUTO_PPM_MAX_PPM_RANGE, AUTO_PPM_MAX_STEP_RANGE,
     AUTO_PPM_MIN_VOTERS_RANGE, DEFAULT_AUTO_PPM_MAX_PPM, DEFAULT_SPLIT_MAX_FILE_TIME, DEFAULT_SPLIT_MAX_IDLE_TIME,
     DEFAULT_SPLIT_MIN_FILE_TIME, DEFAULT_SPLIT_TX_DROP_SHORTER_THAN,
 };
-use crate::labels::label;
 use crate::types::Issues;
 use crate::view::{Owner, for_each_output_list, is_scan_device, js};
 

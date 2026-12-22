@@ -5,7 +5,8 @@
 //! tests/corpus/*.conf, and are now frozen: the TS backend was removed in
 //! v0.4.111. For every input the Rust parser must still produce the same
 //! domain JSON, the same serialized text (byte for byte), the same AST-level
-//! re-serialization, or the same error message. Don't add corpus files
+//! re-serialization, or an error at the same place. The error text itself is not
+//! compared: it was rewritten in ASD-STE100, and the goldens keep the TS wording. Don't add corpus files
 //! here (they'd have no golden); add new cases as ordinary tests instead.
 
 use std::path::{Path, PathBuf};
@@ -39,6 +40,12 @@ fn normalize_numbers(v: &mut Value) {
         Value::Object(map) => map.values_mut().for_each(normalize_numbers),
         _ => {}
     }
+}
+
+/// Where an error is: the "(line 5, col 33, near ';')" or "(at $.devices[0])" at its end.
+fn place(error: &str) -> &str {
+    let start = error.rfind(" (line ").or_else(|| error.rfind(" (at ")).expect("every error says where it is");
+    &error[start..]
 }
 
 fn check(input: &Path) -> Result<(), String> {
@@ -76,7 +83,7 @@ fn check(input: &Path) -> Result<(), String> {
             }
             Ok(())
         }
-        (false, Err(err)) if err.to_string() == golden["error"].as_str().unwrap() => Ok(()),
+        (false, Err(err)) if place(&err.to_string()) == place(golden["error"].as_str().unwrap()) => Ok(()),
         (false, Err(err)) => Err(format!("{name}: error differs\n  rust: {err}\n  ts:   {}", golden["error"])),
         (true, Err(err)) => Err(format!("{name}: rust failed but ts succeeded: {err}")),
         (false, Ok(_)) => Err(format!("{name}: rust succeeded but ts failed with {}", golden["error"])),

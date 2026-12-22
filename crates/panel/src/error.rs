@@ -14,15 +14,13 @@ use crate::store::StoreError;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ApiError {
-    #[error("No instance named '{0}'")]
+    #[error("There is no instance with the name '{0}'.")]
     NotFound(String),
-    #[error("An instance named '{0}' already exists")]
+    #[error("An instance with the name '{0}' exists. Use a different name.")]
     AlreadyExists(String),
-    #[error(
-        "'{0}' was changed on disk since this copy was loaded — reload it and re-apply your edits before saving again"
-    )]
+    #[error("The config of '{0}' changed after you opened it. Load it again, make your changes again, then save.")]
     Conflict(String),
-    #[error("Config validation failed: {}", .0.iter().map(|e| e.message.as_str()).collect::<Vec<_>>().join("; "))]
+    #[error("The config has errors. {}", .0.iter().map(|e| e.message.as_str()).collect::<Vec<_>>().join(" "))]
     Validation(Vec<ValidationIssue>),
     #[error("{0}")]
     BadRequest(String),
@@ -50,10 +48,9 @@ impl From<UnitError> for ApiError {
     fn from(e: UnitError) -> Self {
         match e {
             UnitError::Command(CommandError::Failed { command, args, exit_code, stderr }) => ApiError::Command {
-                // Same text the TS CommandError produced (JS prints a missing exit code as null).
                 message: format!(
-                    "Command failed (exit {}): {command} {}\n{stderr}",
-                    exit_code.map_or("null".to_string(), |c| c.to_string()),
+                    "A system command failed (exit code {}): {command} {}\n{stderr}",
+                    exit_code.map_or("none".to_string(), |c| c.to_string()),
                     args.join(" ")
                 ),
                 exit_code,
@@ -81,7 +78,10 @@ impl IntoResponse for ApiError {
             }
             ApiError::Internal(detail) => {
                 tracing::error!(error = %detail, "internal error");
-                (StatusCode::INTERNAL_SERVER_ERROR, json!({ "error": "Internal server error" }))
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    json!({ "error": "The panel had an internal error. The log of the panel shows the cause." }),
+                )
             }
         };
         (status, Json(body)).into_response()

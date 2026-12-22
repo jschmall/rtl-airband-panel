@@ -119,11 +119,11 @@ pub struct EventLog {
 fn metric_title(metric: &str) -> &str {
     match metric {
         "icecast_disconnect_count" => "Icecast disconnects",
-        "lame_encode_failure_count" => "MP3 encode failures",
+        "lame_encode_failure_count" => "MP3 encoder failures",
         "file_write_failure_count" => "File write failures",
-        "udp_stream_dropped_packet_count" => "UDP packets dropped",
+        "udp_stream_dropped_packet_count" => "Lost UDP packets",
         "pulse_disconnect_count" => "PulseAudio disconnects",
-        "rdio_scanner_queue_drop_count" => "rdio-scanner queue drops",
+        "rdio_scanner_queue_drop_count" => "Recordings discarded from the rdio-scanner queue",
         "rdio_scanner_upload_failure_count" => "rdio-scanner upload failures",
         "buffer_overflow_count" => "Buffer overflows",
         "output_overrun_count" => "Output overruns",
@@ -257,13 +257,13 @@ impl EventLog {
             let place = match series.len() {
                 0 => String::new(),
                 1 => series.iter().next().filter(|s| !s.is_empty()).map(|s| format!(" ({s})")).unwrap_or_default(),
-                k => format!(" across {k} series"),
+                k => format!(" in {k} places"),
             };
             self.record(
                 instance,
                 kind::COUNTER,
                 severity::WARNING,
-                format!("{} +{n}{place}", metric_title(&metric)),
+                format!("{}: +{n}{place}", metric_title(&metric)),
                 Some(json!({ "metric": metric, "delta": delta, "series": series })),
             );
         }
@@ -319,20 +319,24 @@ pub fn unit_change_events(
 ) -> Vec<(&'static str, &'static str, String)> {
     let mut out = Vec::new();
     if now.active_state == ActiveState::Failed && prev.active_state != ActiveState::Failed {
-        out.push((kind::UNIT_FAILED, severity::ERROR, format!("Unit failed ({})", now.sub_state)));
+        out.push((kind::UNIT_FAILED, severity::ERROR, format!("The service failed ({}).", now.sub_state)));
     }
     if now.active_state == ActiveState::Inactive
         && matches!(prev.active_state, ActiveState::Active | ActiveState::Activating | ActiveState::Deactivating)
         && !panel_restarted
     {
-        out.push((kind::UNIT_STOPPED, severity::WARNING, "Unit stopped outside the panel".to_string()));
+        out.push((
+            kind::UNIT_STOPPED,
+            severity::WARNING,
+            "The service stopped. The panel did not stop it.".to_string(),
+        ));
     }
     let restarted = now.active_enter_timestamp.is_some() && now.active_enter_timestamp != prev.active_enter_timestamp;
     if restarted && !panel_restarted {
         let msg = if prev.active_state == ActiveState::Failed {
-            "Started again after failing (systemd Restart= or systemctl)"
+            "The service started again after a failure. The panel did not start it."
         } else {
-            "Restarted outside the panel (systemd Restart= after a crash, or systemctl)"
+            "The service restarted. The panel did not restart it."
         };
         out.push((kind::UNEXPECTED_RESTART, severity::WARNING, msg.to_string()));
     }
@@ -348,18 +352,17 @@ impl RestartObserver for EventLog {
         match kind {
             RestartKind::Restart { reason } => {
                 let message = match reason {
-                    RestartReason::Manual => "Restarted from the panel",
-                    RestartReason::Pending => "Restarted to load pending changes",
-                    RestartReason::ConfigSave => "Restarted to load a saved config",
-                    RestartReason::Options => "Restarted to apply unit options",
+                    RestartReason::Manual => "The panel restarted the instance.",
+                    RestartReason::Pending => "The panel restarted the instance to use the saved changes.",
+                    RestartReason::ConfigSave => "The panel saved the config and restarted the instance.",
+                    RestartReason::Options => "The panel restarted the instance to use the new service options.",
                 };
                 self.record(name, kind::RESTART, severity::INFO, message.into(), Some(json!({ "reason": reason })));
             }
             RestartKind::LiveApply { applied, skipped_requires_restart } => {
-                let mut message =
-                    format!("Live-applied {} change{}", applied.len(), if applied.len() == 1 { "" } else { "s" });
+                let mut message = format!("Changes applied without a restart: {}.", applied.len());
                 if !skipped_requires_restart.is_empty() {
-                    message.push_str(&format!("; {} still need a restart", skipped_requires_restart.len()));
+                    message.push_str(&format!(" Changes that need a restart: {}.", skipped_requires_restart.len()));
                 }
                 self.record(
                     name,
@@ -503,11 +506,11 @@ mod tests {
         log.counter_poll("a", &[jump(4.0)]);
         let events = log.list(Some("a"), None, 10).unwrap();
         assert_eq!(events.len(), 1);
-        assert_eq!(events[0].message, "Icecast disconnects +2 (device 0 output 1)");
+        assert_eq!(events[0].message, "Icecast disconnects: +2 (device 0 output 1)");
 
         log.restarted("a", &RestartKind::Restart { reason: RestartReason::Manual });
         assert_eq!(kinds(&log), ["counter", "counter", "restart"]);
-        assert_eq!(log.list(Some("a"), None, 10).unwrap()[1].message, "Icecast disconnects +5 (device 0 output 1)");
+        assert_eq!(log.list(Some("a"), None, 10).unwrap()[1].message, "Icecast disconnects: +5 (device 0 output 1)");
     }
 
     #[test]
@@ -562,6 +565,6 @@ mod tests {
         );
         let e = &log.list(Some("a"), None, 1).unwrap()[0];
         assert_eq!(e.kind, kind::LIVE_APPLY);
-        assert_eq!(e.message, "Live-applied 1 change; 2 still need a restart");
+        assert_eq!(e.message, "Changes applied without a restart: 1. Changes that need a restart: 2.");
     }
 }

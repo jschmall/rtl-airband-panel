@@ -50,7 +50,7 @@ fn without_a_control_socket_everything_restarts() {
     let b = a.replace("gain = 29", "gain = 30");
     let p = plan(&a, &b);
     assert_eq!(p.method(), ApplyMethod::Restart);
-    assert!(p.restart[0].contains("no control_socket_path"));
+    assert!(p.restart[0].contains("without a control socket"));
 }
 
 #[test]
@@ -61,7 +61,7 @@ fn global_changes_need_a_restart() {
         assert_eq!(p.method(), ApplyMethod::Restart, "{to}");
     }
     let p = plan(&a, &a.replace("localtime = true;", "localtime = true; fft_size = 1024;"));
-    assert_eq!(p.restart, ["fft_size changed"]);
+    assert_eq!(p.restart, ["FFT size changed."]);
 }
 
 #[test]
@@ -77,10 +77,10 @@ fn device_tuning_changes_are_live_on_rtlsdr() {
     assert_eq!(
         p.live,
         [
-            "device[0]: centerfreq -> 151050000",
-            "device[0]: gain -> 33.8",
-            "device[0]: bandwidth -> 350000",
-            "device[0]: correction -> -1"
+            "Device 1: Center frequency changes to 151050000 Hz.",
+            "Device 1: Gain changes to 33.8 dB.",
+            "Device 1: Tuner bandwidth changes to 350000 Hz.",
+            "Device 1: Correction changes to -1 ppm."
         ]
     );
     assert!(p.interrupts.is_empty());
@@ -94,18 +94,18 @@ fn sample_rate_is_live_but_interrupts_the_device() {
     assert_eq!(p.interrupts.len(), 1);
     // Removing it falls back to the default, which reload_diff never applies.
     let p = plan(&a, &a.replace("sample_rate = 2400000;", ""));
-    assert_eq!(p.restart, ["device[0]: sample_rate removed"]);
+    assert_eq!(p.restart, ["Device 1: Sample rate has no value now."]);
 }
 
 #[test]
 fn per_driver_setter_support() {
     let miri = conf(HEAD, &[device("", &base_channels()).replace("rtlsdr", "mirisdr")], "");
     let p = plan(&miri, &miri.replace("gain = 29", "gain = 30"));
-    assert_eq!(p.restart, ["device[0]: gain changed (mirisdr devices can't change it live)"]);
+    assert_eq!(p.restart, ["Device 1: Gain changed. For mirisdr devices, this change needs a restart."]);
 
     let soapy = conf(HEAD, &[device("correction = 1;", &base_channels()).replace("rtlsdr", "soapysdr")], "");
     let p = plan(&soapy, &soapy.replace("correction = 1", "correction = 2"));
-    assert_eq!(p.restart, ["device[0]: correction changed (soapysdr devices can't change it live)"]);
+    assert_eq!(p.restart, ["Device 1: Correction changed. For soapysdr devices, this change needs a restart."]);
     let p = plan(&soapy, &soapy.replace("gain = 29", "gain = 31"));
     assert_eq!(p.method(), ApplyMethod::Live);
     let p = plan(&soapy, &soapy.replace("gain = 29", r#"gain = "LNA=10""#));
@@ -119,14 +119,14 @@ fn float_correction_or_bandwidth_is_not_sent_through_reload_diff() {
     let a = conf(HEAD, &[device("correction = 1;", &base_channels())], "");
     let p = plan(&a, &a.replace("correction = 1", "correction = 1.5"));
     assert_eq!(p.method(), ApplyMethod::Restart);
-    assert!(p.restart[0].contains("misread"), "{p:?}");
+    assert!(p.restart[0].contains("A value with a decimal part needs a restart."), "{p:?}");
 }
 
 #[test]
 fn other_device_fields_need_a_restart() {
     let a = conf(HEAD, &[device("buffers = 10;", &base_channels())], "");
     let p = plan(&a, &a.replace("buffers = 10", "buffers = 12").replace(r#"serial = "1""#, r#"serial = "2""#));
-    assert_eq!(p.restart, ["device[0]: serial changed", "device[0]: buffers changed"]);
+    assert_eq!(p.restart, ["Device 1: Serial number changed.", "Device 1: Buffers changed."]);
 }
 
 #[test]
@@ -135,9 +135,9 @@ fn buffer_size_needs_a_restart() {
     // reload_diff ignores it.
     let a = conf(HEAD, &[device("", &base_channels())], "");
     let b = conf(HEAD, &[device("buffer_size = 320000;", &base_channels())], "");
-    assert_eq!(plan(&a, &b).restart, ["device[0]: buffer_size changed"]);
+    assert_eq!(plan(&a, &b).restart, ["Device 1: USB transfer size changed."]);
     let c = b.replace("buffer_size = 320000", "buffer_size = 128000");
-    assert_eq!(plan(&b, &c).restart, ["device[0]: buffer_size changed"]);
+    assert_eq!(plan(&b, &c).restart, ["Device 1: USB transfer size changed."]);
 }
 
 #[test]
@@ -148,13 +148,15 @@ fn appending_channels_needs_reserve_slots() {
     let p = plan(&none, &conf(HEAD, &[device("", &more)], ""));
     assert_eq!(
         p.restart,
-        ["device[0]: 1 new/replacement channel(s) declared but only 0 reserve_channels slot(s) available"]
+        [
+            "Device 1: the number of necessary channel positions is 1, but the number available is 0. To get more, increase Reserve channels."
+        ]
     );
 
     let reserved = conf(HEAD, &[device("reserve_channels = 2;", &base_channels())], "");
     let p = plan(&reserved, &conf(HEAD, &[device("reserve_channels = 2;", &more)], ""));
     assert_eq!(p.method(), ApplyMethod::Live);
-    assert_eq!(p.live, ["device[0]: added 1 channel(s) (index 3-3)"]);
+    assert_eq!(p.live, ["Device 1: rtl_airband starts 151.4000 MHz."]);
     assert!(p.interrupts.is_empty());
 }
 
@@ -170,7 +172,9 @@ fn capacity_comes_from_the_config_the_process_started_with() {
     let p = plan_change(&Baseline { started: &started, applied: &applied }, &next);
     assert_eq!(
         p.restart,
-        ["device[0]: 1 new/replacement channel(s) declared but only 0 reserve_channels slot(s) available"]
+        [
+            "Device 1: the number of necessary channel positions is 1, but the number available is 0. To get more, increase Reserve channels."
+        ]
     );
 }
 
@@ -182,17 +186,20 @@ fn editing_a_channel_replaces_it_and_everything_after_it() {
     assert_eq!(p.method(), ApplyMethod::Live, "{p:?}");
     assert_eq!(
         p.live,
-        ["device[0]: removed 2 channel(s) from the tail (replacing)", "device[0]: added 2 channel(s) (index 1-2)"]
+        [
+            "Device 1: rtl_airband stops 151.2000 MHz and 151.3000 MHz.",
+            "Device 1: rtl_airband starts 151.2000 MHz and 151.3000 MHz."
+        ]
     );
-    assert_eq!(p.interrupts, ["device[0]: channels 1-2 are torn down and re-created"]);
+    assert_eq!(p.interrupts, ["Device 1: the audio stops on 151.2000 MHz and 151.3000 MHz."]);
 }
 
 #[test]
 fn removing_the_last_channel_is_live() {
     let a = conf(HEAD, &[device("", &base_channels())], "");
     let p = plan(&a, &conf(HEAD, &[device("", &base_channels()[..2])], ""));
-    assert_eq!(p.live, ["device[0]: removed 1 channel(s) from the tail"]);
-    assert_eq!(p.interrupts, ["device[0]: channel[2] is torn down"]);
+    assert_eq!(p.live, ["Device 1: rtl_airband removes 151.3000 MHz."]);
+    assert_eq!(p.interrupts, ["Device 1: the audio stops on 151.3000 MHz."]);
 }
 
 #[test]
@@ -200,7 +207,7 @@ fn toggling_enabled_is_a_cheap_live_flip() {
     let a = conf(HEAD, &[device("", &base_channels())], "");
     let b = a.replacen("freq = 151200000;", "freq = 151200000; enabled = false;", 1);
     let p = plan(&a, &b);
-    assert_eq!(p.live, ["device[0] channel[1]: enabled -> false"]);
+    assert_eq!(p.live, ["Device 1, 151.2000 MHz: changes to Standby."]);
     assert!(p.interrupts.is_empty());
 }
 
@@ -208,7 +215,7 @@ fn toggling_enabled_is_a_cheap_live_flip() {
 fn disabling_a_channel_removes_it_from_the_active_list() {
     let a = conf(HEAD, &[device("", &base_channels())], "");
     let b = a.replacen("freq = 151300000;", "freq = 151300000; disable = true;", 1);
-    assert_eq!(plan(&a, &b).live, ["device[0]: removed 1 channel(s) from the tail"]);
+    assert_eq!(plan(&a, &b).live, ["Device 1: rtl_airband removes 151.3000 MHz."]);
 }
 
 #[test]
@@ -223,8 +230,8 @@ fn hand_written_float_frequencies_differ_from_panel_written_ints() {
         .replace("centerfreq = 151000000", "centerfreq = 128010000");
     let p = plan(&hand, &panel);
     assert_eq!(p.method(), ApplyMethod::Live, "{p:?}");
-    assert!(p.live.contains(&"device[0]: centerfreq -> 128010000".to_string()), "{p:?}");
-    assert_eq!(p.interrupts, ["device[0]: channel[0] is torn down and re-created"]);
+    assert!(p.live.contains(&"Device 1: Center frequency changes to 128010000 Hz.".to_string()), "{p:?}");
+    assert_eq!(p.interrupts, ["Device 1: the audio stops on 151.1000 MHz."]);
 }
 
 #[test]
@@ -232,7 +239,7 @@ fn edits_below_float_signature_precision_need_a_restart() {
     let a = conf(HEAD, &[device("", &[chan(1, "notch = 118.0125;")])], "");
     let p = plan(&a, &a.replace("118.0125", "118.0126"));
     assert_eq!(p.method(), ApplyMethod::Restart);
-    assert!(p.restart[0].contains("6 significant digits"), "{p:?}");
+    assert!(p.restart[0].contains("too small to apply without a restart"), "{p:?}");
 }
 
 #[test]
@@ -254,13 +261,10 @@ fn scan_devices_never_change_channels_live() {
 fn device_structure_changes_need_a_restart() {
     let a = conf(HEAD, &[device("", &base_channels())], "");
     let two = conf(HEAD, &[device("", &base_channels()), device("", &base_channels())], "");
-    assert_eq!(plan(&a, &two).restart, ["device count changed (1 -> 2)"]);
+    assert_eq!(plan(&a, &two).restart, ["The number of devices changed from 1 to 2."]);
     let disabled = conf(HEAD, &[device("", &base_channels()), device("disable = true;", &base_channels())], "");
     assert_eq!(plan(&a, &disabled).method(), ApplyMethod::NoChange, "a disabled device is invisible to reload_diff");
-    assert_eq!(
-        plan(&a, &a.replace(r#"type = "rtlsdr""#, r#"type = "mirisdr""#)).restart,
-        ["device[0]: driver type changed"]
-    );
+    assert_eq!(plan(&a, &a.replace(r#"type = "rtlsdr""#, r#"type = "mirisdr""#)).restart, ["Device 1: Type changed."]);
 }
 
 #[test]
@@ -274,13 +278,13 @@ fn mixers() {
     let a = conf(HEAD, &[device("", &routed)], &mixer(""));
 
     let p = plan(&a, &conf(HEAD, &[device("", &routed)], &mixer("enabled = false;")));
-    assert_eq!(p.live, ["mixer 'm': enabled -> false"]);
+    assert_eq!(p.live, ["Mixer \"m\": changes to Standby."]);
 
     // A mixer's own outputs and filters are outside reload_diff's scope.
     let p = plan(&a, &a.replace("port = 8000", "port = 8001"));
-    assert_eq!(p.restart, ["mixer 'm': outputs changed"]);
+    assert_eq!(p.restart, ["Mixer \"m\": Outputs changed."]);
     let p = plan(&a, &conf(HEAD, &[device("", &routed)], &mixer("lowpass = 3000;")));
-    assert_eq!(p.restart, ["mixer 'm': lowpass changed"]);
+    assert_eq!(p.restart, ["Mixer \"m\": Low-pass filter changed."]);
 
     let p = plan(
         &a,
@@ -290,7 +294,7 @@ fn mixers() {
             &mixer(r#"remote_inputs: ( { listen_path = "/run/m"; stream_id = 0; } );"#),
         ),
     );
-    assert_eq!(p.restart, ["mixer[0]: remote_inputs changed"]);
+    assert_eq!(p.restart, ["Mixer \"m\": the remote inputs changed."]);
 }
 
 #[test]
@@ -306,7 +310,7 @@ fn dest_port_int_and_string_are_the_same_setting() {
     assert_eq!(plan(&a, &conf(HEAD, &[device("", &routed)], &mixer("\"5006\""))).method(), ApplyMethod::NoChange);
     assert_eq!(
         plan(&a, &conf(HEAD, &[device("", &routed)], &mixer("\"5007\""))).restart,
-        ["mixer 'm': outputs changed"]
+        ["Mixer \"m\": Outputs changed."]
     );
 }
 
@@ -325,12 +329,9 @@ fn ppm_conf(dev_extra: &str) -> String {
 fn adding_auto_ppm_needs_a_restart_even_when_off() {
     let a = ppm_conf("correction = 3;");
     let p = plan(&a, &ppm_conf("correction = 3; auto_ppm = false;"));
-    assert_eq!(
-        p.restart,
-        ["device[0]: auto_ppm added; the device started without it (after a restart it can be turned on live)"]
-    );
+    assert_eq!(p.restart, ["Device 1: Automatic correction is in standby, but it was off when the instance started."]);
     let p = plan(&a, &ppm_conf("correction = 3; auto_ppm = true;"));
-    assert_eq!(p.restart, ["device[0]: auto_ppm turned on, but the device started without it"]);
+    assert_eq!(p.restart, ["Device 1: Automatic correction is on, but it was off when the instance started."]);
     // Parameters alone do nothing without the key.
     assert_eq!(plan(&a, &ppm_conf("correction = 3; auto_ppm_interval = 60;")).method(), ApplyMethod::NoChange);
 }
@@ -342,20 +343,26 @@ fn toggling_auto_ppm_is_live_once_the_device_started_with_it() {
     let p = plan(&off, &on);
     assert_eq!(
         (p.method(), p.live.as_slice()),
-        (ApplyMethod::Live, ["device[0]: auto_ppm -> true".to_string()].as_slice())
+        (ApplyMethod::Live, ["Device 1: Automatic correction changes to On.".to_string()].as_slice())
     );
 
     // Turning it off puts the configured correction back.
     let p = plan(&on, &off);
-    assert_eq!(p.live, ["device[0]: auto_ppm -> false", "device[0]: correction -> 3 (back to the configured value)"]);
+    assert_eq!(
+        p.live,
+        [
+            "Device 1: Automatic correction changes to Standby.",
+            "Device 1: Correction goes back to the value in the config, 3 ppm."
+        ]
+    );
     // Removing the key means off.
     let p = plan(&on, &ppm_conf("correction = 3;"));
     assert_eq!(p.method(), ApplyMethod::Live, "{p:?}");
-    assert_eq!(p.live[0], "device[0]: auto_ppm -> false");
+    assert_eq!(p.live[0], "Device 1: Automatic correction changes to Standby.");
 
     // Started with it off, live-applied on since: started decides, applied is the current state.
     let p = plan_started(&off, &on, &off);
-    assert_eq!(p.live[0], "device[0]: auto_ppm -> false");
+    assert_eq!(p.live[0], "Device 1: Automatic correction changes to Standby.");
 }
 
 #[test]
@@ -369,13 +376,7 @@ fn auto_ppm_parameters_need_a_restart() {
         "auto_ppm_deadband_hz = 50;",
     ] {
         let p = plan(&a, &ppm_conf(&format!("correction = 3; auto_ppm = true; {extra}")));
-        assert_eq!(
-            p.restart,
-            [
-                "device[0]: auto_ppm_interval/auto_ppm_max_ppm/auto_ppm_max_step/auto_ppm_min_voters/auto_ppm_deadband_hz changed"
-            ],
-            "{extra}"
-        );
+        assert_eq!(p.restart, ["Device 1: the settings of Automatic correction changed."], "{extra}");
     }
     // Spelling out a default is no change.
     let p = plan(&a, &ppm_conf("correction = 3; auto_ppm = true; auto_ppm_interval = 30; auto_ppm_max_ppm = 100;"));
@@ -394,7 +395,7 @@ fn correction_while_auto_ppm_is_on() {
     let p = plan(&a, &ppm_conf("correction = -7; auto_ppm = true;"));
     assert_eq!(
         (p.method(), p.live.as_slice()),
-        (ApplyMethod::Live, ["device[0]: correction -> -7".to_string()].as_slice())
+        (ApplyMethod::Live, ["Device 1: Correction changes to -7 ppm.".to_string()].as_slice())
     );
 }
 
@@ -404,7 +405,7 @@ fn correction_while_auto_ppm_is_on() {
 fn split_tx_drop_follows_the_usual_global_and_channel_rules() {
     let a = conf(HEAD, &[device("", &base_channels())], "");
     let p = plan(&a, &a.replace("localtime = true;", "localtime = true; split_tx_drop_shorter_than = 2.0;"));
-    assert_eq!(p.restart, ["split_tx_drop_shorter_than changed"]);
+    assert_eq!(p.restart, ["Shortest recording to keep changed."]);
 
     let file = |extra: &str| {
         let out = format!(
@@ -427,12 +428,32 @@ fn fm_demod_changes_need_a_restart() {
     let without = conf(HEAD, &[device("", &base_channels())], "");
     for (old, new) in [(&without, &with("atan2")), (&with("atan2"), &without), (&with("atan2"), &with("quadri"))] {
         let p = plan(old, new);
-        assert_eq!((p.method(), p.restart.as_slice()), (ApplyMethod::Restart, &["fm_demod changed".to_string()][..]));
+        assert_eq!(
+            (p.method(), p.restart.as_slice()),
+            (ApplyMethod::Restart, &["FM demodulator changed.".to_string()][..])
+        );
     }
     assert_eq!(plan(&with("atan2"), &with("atan2")).method(), ApplyMethod::NoChange);
 
     // A live-applicable edit alongside it doesn't make the change live.
     let p = plan(&without, &with("atan2").replace("gain = 29", "gain = 30"));
     assert_eq!(p.method(), ApplyMethod::Restart);
-    assert_eq!(p.live, ["device[0]: gain -> 30"]);
+    assert_eq!(p.live, ["Device 1: Gain changes to 30 dB."]);
+}
+
+#[test]
+fn text_names_devices_and_channels_as_the_editor_does() {
+    // A device that is off still has its number in the editor.
+    let off = device("disable = true;", &base_channels());
+    let on = |label: &str| device("", &[chan(151100000, &format!("label = \"{label}\";"))]);
+    let p = plan(&conf(HEAD, &[off.clone(), on("Tower")], ""), &conf(HEAD, &[off, on("Ground")], ""));
+    assert_eq!(
+        p.live,
+        ["Device 2: rtl_airband stops 151.1000 MHz (Tower).", "Device 2: rtl_airband starts 151.1000 MHz (Ground)."]
+    );
+
+    // A long list is counted, not written out.
+    let many: Vec<String> = (0..5).map(|i| chan(151100000 + i * 100000, "")).collect();
+    let p = plan(&conf(HEAD, &[device("", &many)], ""), &conf(HEAD, &[device("", &many[..1])], ""));
+    assert_eq!(p.live, ["Device 1: rtl_airband removes 4 channels, from 151.2000 MHz to the end of the list."]);
 }

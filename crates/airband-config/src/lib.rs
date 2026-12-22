@@ -5,6 +5,7 @@ pub mod ast;
 pub mod domain;
 pub mod error;
 pub mod jsnum;
+pub mod labels;
 pub mod mapper;
 pub mod parser;
 pub mod serializer;

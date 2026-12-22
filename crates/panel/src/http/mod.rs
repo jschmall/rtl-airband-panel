@@ -103,7 +103,7 @@ pub fn router(state: AppState) -> Router {
 }
 
 async fn api_not_found() -> Response {
-    (StatusCode::NOT_FOUND, Json(json!({ "error": "Not found" }))).into_response()
+    (StatusCode::NOT_FOUND, Json(json!({ "error": "The panel does not have this address." }))).into_response()
 }
 
 type ApiResult<T> = Result<T, ApiError>;
@@ -113,7 +113,7 @@ fn json_body(bytes: &Bytes) -> ApiResult<Value> {
     if bytes.iter().all(u8::is_ascii_whitespace) {
         return Ok(Value::Null);
     }
-    serde_json::from_slice(bytes).map_err(|e| ApiError::BadRequest(format!("Body is not valid JSON: {e}")))
+    serde_json::from_slice(bytes).map_err(|e| ApiError::BadRequest(format!("The request is not valid JSON: {e}")))
 }
 
 /// Shape-checks a config body before anything else, like the TS routes did.
@@ -231,7 +231,7 @@ async fn acknowledge_events(State(s): State<AppState>, body: Bytes) -> ApiResult
         .get("through")
         .and_then(Value::as_i64)
         .filter(|id| *id >= 0)
-        .ok_or_else(|| ApiError::BadRequest("Expected 'through' to be an event id (at $)".into()))?;
+        .ok_or_else(|| ApiError::BadRequest("'through' must be the ID of an event.".into()))?;
     let log = s.event_log.clone();
     let result = tokio::task::spawn_blocking(move || log.acknowledge(through))
         .await
@@ -325,19 +325,19 @@ async fn apply_live(
 }
 
 fn options_patch(body: &Value) -> ApiResult<InstanceOptionsPatch> {
-    let obj = body.as_object().ok_or_else(|| ApiError::BadRequest("Expected an object (at $)".into()))?;
+    let obj = body.as_object().ok_or_else(|| ApiError::BadRequest("The request must contain a JSON object.".into()))?;
     let mut patch = InstanceOptionsPatch::default();
     match obj.get("jsonLogging") {
         None | Some(Value::Null) => {}
         Some(Value::Bool(b)) => patch.json_logging = Some(*b),
-        Some(_) => return Err(ApiError::BadRequest("Expected 'jsonLogging' to be a boolean (at $)".into())),
+        Some(_) => return Err(ApiError::BadRequest("'jsonLogging' must be true or false.".into())),
     }
     for (key, slot) in [("serviceUser", &mut patch.service_user), ("serviceGroup", &mut patch.service_group)] {
         match obj.get(key) {
             None | Some(Value::Null) => {}
             // An empty string clears a previously-set account.
             Some(Value::String(v)) => *slot = Some(Some(v.clone()).filter(|v| !v.is_empty())),
-            Some(_) => return Err(ApiError::BadRequest(format!("Expected '{key}' to be a string (at $)"))),
+            Some(_) => return Err(ApiError::BadRequest(format!("'{key}' must be text."))),
         }
     }
     Ok(patch)
@@ -372,11 +372,11 @@ async fn restart_pending(State(s): State<AppState>) -> ApiResult<impl IntoRespon
 
 async fn rename(State(s): State<AppState>, Path(name): Path<String>, body: Bytes) -> ApiResult<impl IntoResponse> {
     let body = json_body(&body)?;
-    let obj = body.as_object().ok_or_else(|| ApiError::BadRequest("Expected an object (at $)".into()))?;
+    let obj = body.as_object().ok_or_else(|| ApiError::BadRequest("The request must contain a JSON object.".into()))?;
     let new_name = obj
         .get("newName")
         .and_then(Value::as_str)
-        .ok_or_else(|| ApiError::BadRequest("Expected 'newName' to be a string (at $)".into()))?
+        .ok_or_else(|| ApiError::BadRequest("'newName' must be text.".into()))?
         .to_string();
     let result = audited("rename", &name, s.service.rename_instance(&name, &new_name).await);
     s.notify_changed(&name);
@@ -386,11 +386,11 @@ async fn rename(State(s): State<AppState>, Path(name): Path<String>, body: Bytes
 
 async fn create_instance(State(s): State<AppState>, body: Bytes) -> ApiResult<impl IntoResponse> {
     let body = json_body(&body)?;
-    let obj = body.as_object().ok_or_else(|| ApiError::BadRequest("Expected an object (at $)".into()))?;
+    let obj = body.as_object().ok_or_else(|| ApiError::BadRequest("The request must contain a JSON object.".into()))?;
     let name = obj
         .get("name")
         .and_then(Value::as_str)
-        .ok_or_else(|| ApiError::BadRequest("Expected 'name' to be a string (at $)".into()))?
+        .ok_or_else(|| ApiError::BadRequest("'name' must be text.".into()))?
         .to_string();
     let config = obj.get("config").cloned().unwrap_or(Value::Null);
     decode_config(config.clone(), None)?;
@@ -446,9 +446,11 @@ async fn hardware_history(
 ) -> ApiResult<impl IntoResponse> {
     let window = match q.window_ms {
         None => 5 * 60_000,
-        Some(t) => t.parse::<i64>().ok().filter(|w| (1..=MAX_HARDWARE_HISTORY_MS).contains(w)).ok_or_else(|| {
-            ApiError::BadRequest(format!("Expected 'windowMs' to be 1-{MAX_HARDWARE_HISTORY_MS} (at $.query)"))
-        })?,
+        Some(t) => {
+            t.parse::<i64>().ok().filter(|w| (1..=MAX_HARDWARE_HISTORY_MS).contains(w)).ok_or_else(|| {
+                ApiError::BadRequest(format!("'windowMs' must be from 1 to {MAX_HARDWARE_HISTORY_MS}."))
+            })?
+        }
     };
     Ok(Json(s.hardware.history(window)?))
 }
@@ -485,12 +487,11 @@ async fn stats_history(
     let metric = q
         .metric
         .filter(|m| !m.is_empty())
-        .ok_or_else(|| ApiError::BadRequest("Expected 'metric' query parameter (at $.query)".into()))?;
+        .ok_or_else(|| ApiError::BadRequest("The parameter 'metric' is necessary.".into()))?;
     let labels: BTreeMap<String, String> = match q.labels {
         None => BTreeMap::new(),
-        Some(l) => serde_json::from_str(&l).map_err(|_| {
-            ApiError::BadRequest("Expected 'labels' query parameter to be valid JSON (at $.query)".into())
-        })?,
+        Some(l) => serde_json::from_str(&l)
+            .map_err(|_| ApiError::BadRequest("The parameter 'labels' must be valid JSON.".into()))?,
     };
     let num = |v: Option<String>| v.and_then(|t| t.parse::<f64>().ok()).map(|n| n as i64);
     require_instance(&s, &name).await?;

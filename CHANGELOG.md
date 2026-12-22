@@ -5,6 +5,24 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project doesn't publish to a registry, so versions are tracked via git tags
 (`vX.Y.Z`) rather than npm releases. Versions before 0.3.0 predate this file.
 
+## [0.6.85] - 2026-12-22
+
+### Changed
+
+- **Merged the `server-text` branch into `master` (0.6.84).** The change preview, the errors
+  and the event list follow ASD-STE100. See that entry for details.
+
+## [0.6.84] - 2026-12-22
+
+### Changed
+
+- **The change preview follows ASD-STE100.** It uses the setting names and the device
+  numbers of the editor, and it identifies a channel by its frequency and label.
+- Request errors, config-file errors and new entries in the error list use short sentences.
+  Entries that the panel recorded before this version keep their old text.
+- The parser's parity test compares the place of an error with the frozen golden files, but
+  not its text. The golden files, the parser rules and the written config have not changed.
+
 ## [0.6.83] - 2026-12-22
 
 ### Changed

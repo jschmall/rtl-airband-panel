@@ -31,6 +31,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use airband_config::ast::{ConfigFile, Scalar, ScalarType, ScalarValue, Setting, Value};
+use airband_config::labels::label;
 
 /// What the panel should do with a change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -89,13 +90,13 @@ pub fn plan_change(baseline: &Baseline, next: &ConfigFile) -> ChangePlan {
     );
     if !has_socket {
         if !members_eq(&applied.members, &next.members) {
-            plan.restart.push("the running process has no control_socket_path, so nothing can be applied live".into());
+            plan.restart.push("This instance started without a control socket, so all changes need a restart.".into());
         }
         return plan;
     }
 
     for key in changed_keys(&applied.members, &next.members, &["devices", "mixers"]) {
-        plan.restart.push(format!("{key} changed"));
+        plan.restart.push(format!("{} changed.", label(key)));
     }
     plan_devices(&mut plan, started, applied, next);
     plan_mixers(&mut plan, applied, next);
@@ -126,25 +127,26 @@ const DEFAULT_SAMPLE_RATE: i64 = 2_560_000;
 fn plan_devices(plan: &mut ChangePlan, started: &ConfigFile, applied: &ConfigFile, next: &ConfigFile) {
     let (old, new) = (active_items(&applied.members, "devices"), active_items(&next.members, "devices"));
     if old.len() != new.len() {
-        plan.restart.push(format!("device count changed ({} -> {})", old.len(), new.len()));
+        plan.restart.push(format!("The number of devices changed from {} to {}.", old.len(), new.len()));
         return;
     }
     let started_devices = active_items(&started.members, "devices");
+    let positions = active_positions(&next.members, "devices");
 
     for (i, (a, n)) in old.iter().zip(&new).enumerate() {
-        let label = format!("device[{i}]");
+        let device = format!("Device {}", positions.get(i).unwrap_or(&i) + 1);
         if string_or(a, "type", "rtlsdr") != string_or(n, "type", "rtlsdr") {
-            plan.restart.push(format!("{label}: driver type changed"));
+            plan.restart.push(format!("{device}: Type changed."));
             continue;
         }
         let is_scan = |g: &[Setting]| string_or(g, "mode", "").starts_with("scan");
         if is_scan(a) != is_scan(n) {
-            plan.restart.push(format!("{label}: mode changed"));
+            plan.restart.push(format!("{device}: Mode changed."));
             continue;
         }
         let scan = is_scan(n);
 
-        plan_channels(plan, &label, scan, started_devices.get(i).copied(), a, n);
+        plan_channels(plan, &device, scan, started_devices.get(i).copied(), a, n);
 
         if !scan {
             match (find(n, "centerfreq"), find(a, "centerfreq")) {
@@ -152,12 +154,14 @@ fn plan_devices(plan: &mut ChangePlan, started: &ConfigFile, applied: &ConfigFil
                     let (new_hz, old_hz) =
                         (anynum_to_int(&nc.value), find(a, "centerfreq").and_then(|s| anynum_to_int(&s.value)));
                     match new_hz {
-                        Some(hz) if Some(hz) != old_hz => plan.live.push(format!("{label}: centerfreq -> {hz}")),
+                        Some(hz) if Some(hz) != old_hz => {
+                            plan.live.push(format!("{device}: Center frequency changes to {hz} Hz."))
+                        }
                         Some(_) => {}
-                        None => plan.restart.push(format!("{label}: centerfreq is not a number reload_diff can apply")),
+                        None => plan.restart.push(format!("{device}: Center frequency is not a valid number.")),
                     }
                 }
-                (None, Some(_)) => plan.restart.push(format!("{label}: centerfreq removed")),
+                (None, Some(_)) => plan.restart.push(format!("{device}: Center frequency has no value now.")),
                 (None, None) => {}
             }
         }
@@ -167,28 +171,32 @@ fn plan_devices(plan: &mut ChangePlan, started: &ConfigFile, applied: &ConfigFil
         match find(n, "sample_rate").map(|s| anynum_to_int(&s.value)) {
             Some(Some(rate)) if rate != old_rate => {
                 if scan {
-                    plan.restart.push(format!("{label}: sample_rate changed (not live-appliable in scan mode)"));
+                    plan.restart
+                        .push(format!("{device}: Sample rate changed. In scan mode, this change needs a restart."));
                 } else if driver == "soapysdr" {
-                    plan.restart.push(format!("{label}: sample_rate changed (soapysdr devices can't change it live)"));
+                    plan.restart.push(format!(
+                        "{device}: Sample rate changed. For soapysdr devices, this change needs a restart."
+                    ));
                 } else {
-                    plan.live.push(format!("{label}: sample_rate -> {rate}"));
-                    plan.interrupts
-                        .push(format!("{label}: changing sample_rate briefly stops and reopens the whole device"));
+                    plan.live.push(format!("{device}: Sample rate changes to {rate} Hz."));
+                    plan.interrupts.push(format!("{device}: all channels stop when the sample rate changes."));
                 }
             }
             Some(Some(_)) => {}
-            Some(None) => plan.restart.push(format!("{label}: sample_rate is not a number reload_diff can apply")),
-            None if old_rate != DEFAULT_SAMPLE_RATE => plan.restart.push(format!("{label}: sample_rate removed")),
+            Some(None) => plan.restart.push(format!("{device}: Sample rate is not a valid number.")),
+            None if old_rate != DEFAULT_SAMPLE_RATE => {
+                plan.restart.push(format!("{device}: Sample rate has no value now."))
+            }
             None => {}
         }
 
         for key in ["gain", "bandwidth", "correction"] {
-            plan_reapplied(plan, &label, driver, a, n, key);
+            plan_reapplied(plan, &device, driver, a, n, key);
         }
-        plan_auto_ppm(plan, &label, started_devices.get(i).copied(), a, n);
+        plan_auto_ppm(plan, &device, started_devices.get(i).copied(), a, n);
 
         for key in changed_keys(a, n, &DEVICE_LIVE_KEYS) {
-            plan.restart.push(format!("{label}: {key} changed"));
+            plan.restart.push(format!("{device}: {} changed.", device_label(key)));
         }
     }
 }
@@ -207,42 +215,41 @@ fn live_setter_supported(driver: &str, key: &str) -> bool {
 /// says (there's no live-readable current value), so a changed value is live
 /// only if it is present, of a form reload_diff reads correctly, and the
 /// driver has a live setter for it.
-fn plan_reapplied(plan: &mut ChangePlan, label: &str, driver: &str, a: &[Setting], n: &[Setting], key: &str) {
+fn plan_reapplied(plan: &mut ChangePlan, device: &str, driver: &str, a: &[Setting], n: &[Setting], key: &str) {
+    let name = device_label(key);
     let (old, new) = (find(a, key).map(|s| &s.value), find(n, key).map(|s| &s.value));
     if opt_value_eq(old, new) {
         return;
     }
     let Some(new) = new else {
-        plan.restart.push(format!("{label}: {key} removed"));
+        plan.restart.push(format!("{device}: {name} has no value now."));
         return;
     };
     if !live_setter_supported(driver, key) {
-        plan.restart.push(format!("{label}: {key} changed ({driver} devices can't change it live)"));
+        plan.restart.push(format!("{device}: {name} changed. For {driver} devices, this change needs a restart."));
         return;
     }
     let shown = match (key, new) {
         // Only a numeric gain has a single value to apply (not SoapySDR's "LNA=10,..." form).
         ("gain", Value::Scalar(s)) if s.as_number().is_some() => cpp_double(s.as_number().unwrap()),
         ("gain", _) => {
-            plan.restart.push(format!("{label}: gain changed (only a numeric gain can be applied live)"));
+            plan.restart.push(format!("{device}: Gain changed. A gain that is not one number needs a restart."));
             return;
         }
         // reload_diff reads these with the frequency rule: a float is taken as MHz.
         (_, Value::Scalar(s)) if s.ty == ScalarType::Float => {
-            plan.restart.push(format!(
-                "{label}: {key} changed (reload_diff would misread a non-integer {key} as MHz, so it needs a restart)"
-            ));
+            plan.restart.push(format!("{device}: {name} changed. A value with a decimal part needs a restart."));
             return;
         }
         (_, v) => match anynum_to_int(v) {
             Some(n) => n.to_string(),
             None => {
-                plan.restart.push(format!("{label}: {key} is not a number reload_diff can apply"));
+                plan.restart.push(format!("{device}: {name} is not a valid number."));
                 return;
             }
         },
     };
-    plan.live.push(format!("{label}: {key} -> {shown}"));
+    plan.live.push(format!("{device}: {name} changes to {shown}{}.", unit(driver, key)));
 }
 
 /// auto_ppm defaults (fork auto_ppm.h, AutoPpmParams).
@@ -261,17 +268,18 @@ const AUTO_PPM_PARAMS: [(&str, f64); 5] = [
 /// value is applied and becomes auto_ppm's new base, an unchanged one is
 /// left to auto_ppm while it stays on. Turning it off puts the configured
 /// correction back, dropping what auto_ppm learned.
-fn plan_auto_ppm(plan: &mut ChangePlan, label: &str, started: Option<&[Setting]>, a: &[Setting], n: &[Setting]) {
+fn plan_auto_ppm(plan: &mut ChangePlan, device: &str, started: Option<&[Setting]>, a: &[Setting], n: &[Setting]) {
     let started_with_it = started.is_some_and(|s| find(s, "auto_ppm").is_some());
     let (was_on, now_on) = (bool_or(a, "auto_ppm", false), bool_or(n, "auto_ppm", false));
     let added = find(a, "auto_ppm").is_none() && find(n, "auto_ppm").is_some();
 
     if !started_with_it {
         if now_on {
-            plan.restart.push(format!("{label}: auto_ppm turned on, but the device started without it"));
+            plan.restart
+                .push(format!("{device}: Automatic correction is on, but it was off when the instance started."));
         } else if added {
             plan.restart.push(format!(
-                "{label}: auto_ppm added; the device started without it (after a restart it can be turned on live)"
+                "{device}: Automatic correction is in standby, but it was off when the instance started."
             ));
         }
         // Without it the parameters do nothing until a restart sets auto_ppm up.
@@ -281,24 +289,22 @@ fn plan_auto_ppm(plan: &mut ChangePlan, label: &str, started: Option<&[Setting]>
     let params_changed =
         AUTO_PPM_PARAMS.iter().any(|(key, default)| number_or(started, key, *default) != number_or(n, key, *default));
     if params_changed {
-        plan.restart.push(format!(
-            "{label}: auto_ppm_interval/auto_ppm_max_ppm/auto_ppm_max_step/auto_ppm_min_voters/auto_ppm_deadband_hz changed"
-        ));
+        plan.restart.push(format!("{device}: the settings of Automatic correction changed."));
     }
     if was_on != now_on {
-        plan.live.push(format!("{label}: auto_ppm -> {now_on}"));
+        plan.live.push(format!("{device}: Automatic correction changes to {}.", if now_on { "On" } else { "Standby" }));
         if !now_on
             && opt_value_eq(find(a, "correction").map(|s| &s.value), find(n, "correction").map(|s| &s.value))
             && let Some(c) = find(n, "correction").and_then(|s| anynum_to_int(&s.value))
         {
-            plan.live.push(format!("{label}: correction -> {c} (back to the configured value)"));
+            plan.live.push(format!("{device}: Correction goes back to the value in the config, {c} ppm."));
         }
     }
 }
 
 fn plan_channels(
     plan: &mut ChangePlan,
-    label: &str,
+    device: &str,
     scan: bool,
     started: Option<&[Setting]>,
     a: &[Setting],
@@ -314,16 +320,15 @@ fn plan_channels(
     for (j, (o, nw)) in old.iter().zip(&new).enumerate().take(common) {
         if !members_eq_ignoring(o, nw, &["enabled"]) {
             plan.restart.push(format!(
-                "{label} channel[{j}]: changed by less than reload_diff can detect (floats are compared to 6 significant digits)"
+                "{device}, {}: the change is too small to apply without a restart.",
+                channel_name(nw, j)
             ));
         }
     }
 
     let diverges = common < old.len() || common < new.len();
     if diverges && scan {
-        plan.restart.push(format!(
-            "{label}: channel count or definition changed (scan-mode devices don't support live channel changes)"
-        ));
+        plan.restart.push(format!("{device}: the scan channel changed. In scan mode, this change needs a restart."));
     } else if diverges {
         let to_remove = old.len() - common;
         let to_add = new.len() - common;
@@ -332,27 +337,20 @@ fn plan_channels(
         });
         if to_remove > 0 {
             plan.live.push(format!(
-                "{label}: removed {to_remove} channel(s) from the tail{}",
-                if common < new.len() { " (replacing)" } else { "" }
+                "{device}: rtl_airband {} {}.",
+                if to_add > 0 { "stops" } else { "removes" },
+                channel_names(&old, common)
             ));
-            plan.interrupts.push(if to_remove == 1 {
-                format!("{label}: channel[{common}] is torn down{}", if to_add > 0 { " and re-created" } else { "" })
-            } else {
-                format!(
-                    "{label}: channels {common}-{} are torn down{}",
-                    old.len() - 1,
-                    if to_add > 0 { " and re-created" } else { "" }
-                )
-            });
+            plan.interrupts.push(format!("{device}: the audio stops on {}.", channel_names(&old, common)));
         }
         if to_add > 0 {
             let free = capacity.saturating_sub(common);
             if to_add > free {
                 plan.restart.push(format!(
-                    "{label}: {to_add} new/replacement channel(s) declared but only {free} reserve_channels slot(s) available"
+                    "{device}: the number of necessary channel positions is {to_add}, but the number available is {free}. To get more, increase Reserve channels."
                 ));
             } else {
-                plan.live.push(format!("{label}: added {to_add} channel(s) (index {common}-{})", common + to_add - 1));
+                plan.live.push(format!("{device}: rtl_airband starts {}.", channel_names(&new, common)));
             }
         }
     }
@@ -360,7 +358,7 @@ fn plan_channels(
     for j in 0..common {
         let (was, is) = (bool_or(old[j], "enabled", true), bool_or(new[j], "enabled", true));
         if was != is {
-            plan.live.push(format!("{label} channel[{j}]: enabled -> {is}"));
+            plan.live.push(format!("{device}, {}: changes to {}.", channel_name(new[j], j), state(is)));
         }
     }
 }
@@ -370,25 +368,25 @@ fn plan_channels(
 fn plan_mixers(plan: &mut ChangePlan, applied: &ConfigFile, next: &ConfigFile) {
     let (old, new) = (active_mixers(applied), active_mixers(next));
     if old.len() != new.len() {
-        plan.restart.push("mixer count changed".into());
+        plan.restart.push("The number of mixers changed.".into());
         return;
     }
     for (i, ((old_name, a), (new_name, n))) in old.iter().zip(&new).enumerate() {
         if old_name != new_name {
-            plan.restart.push(format!("mixer[{i}]: name changed"));
+            plan.restart.push(format!("Mixer {}: the name changed.", i + 1));
             continue;
         }
         let remote = |g: &[Setting]| find(g, "remote_inputs").map(|s| s.value.clone());
         if !opt_value_eq(remote(a).as_ref(), remote(n).as_ref()) {
-            plan.restart.push(format!("mixer[{i}]: remote_inputs changed"));
+            plan.restart.push(format!("Mixer \"{new_name}\": the remote inputs changed."));
             continue;
         }
         let (was, is) = (bool_or(a, "enabled", true), bool_or(n, "enabled", true));
         if was != is {
-            plan.live.push(format!("mixer '{new_name}': enabled -> {is}"));
+            plan.live.push(format!("Mixer \"{new_name}\": changes to {}.", state(is)));
         }
         for key in changed_keys(a, n, &["enabled", "disable", "remote_inputs"]) {
-            plan.restart.push(format!("mixer '{new_name}': {key} changed"));
+            plan.restart.push(format!("Mixer \"{new_name}\": {} changed.", label(key)));
         }
     }
 }
@@ -403,6 +401,63 @@ fn active_mixers(config: &ConfigFile) -> Vec<(&str, &[Setting])> {
             })
             .collect(),
         _ => Vec::new(),
+    }
+}
+
+// ----------------------------------------------------------------------- text
+
+/// Where each active item is in the whole list, which is how the editor numbers them.
+fn active_positions(members: &[Setting], name: &str) -> Vec<usize> {
+    match find(members, name).map(|s| &s.value) {
+        Some(Value::List { items, .. }) => items
+            .iter()
+            .enumerate()
+            .filter(|(_, i)| matches!(i, Value::Group { members } if !is_disabled(members)))
+            .map(|(p, _)| p)
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// `label`, with the device's own name for `bandwidth`.
+fn device_label(key: &str) -> &str {
+    if key == "bandwidth" { "Tuner bandwidth" } else { label(key) }
+}
+
+fn unit(driver: &str, key: &str) -> &'static str {
+    match key {
+        "gain" => " dB",
+        "bandwidth" => " Hz",
+        "correction" if driver == "rtlsdr" => " ppm",
+        _ => "",
+    }
+}
+
+/// The editor's names for `enabled`.
+fn state(enabled: bool) -> &'static str {
+    if enabled { "On" } else { "Standby" }
+}
+
+/// A channel as the editor shows it, by frequency: "119.1000 MHz (Tower)".
+/// Without a frequency (scan mode), its position.
+fn channel_name(channel: &[Setting], index: usize) -> String {
+    match find(channel, "freq").and_then(|s| anynum_to_int(&s.value)) {
+        Some(hz) => match string_or(channel, "label", "") {
+            "" => format!("{:.4} MHz", hz as f64 / 1e6),
+            name => format!("{:.4} MHz ({name})", hz as f64 / 1e6),
+        },
+        None => format!("channel {}", index + 1),
+    }
+}
+
+/// The channels from position `from`: all of them when they are few.
+fn channel_names(channels: &[&[Setting]], from: usize) -> String {
+    const SHOWN: usize = 3;
+    let names: Vec<String> = channels[from..].iter().enumerate().map(|(i, c)| channel_name(c, from + i)).collect();
+    match names.as_slice() {
+        [one] => one.clone(),
+        [first @ .., last] if names.len() <= SHOWN => format!("{} and {last}", first.join(", ")),
+        _ => format!("{} channels, from {} to the end of the list", names.len(), names[0]),
     }
 }
 
