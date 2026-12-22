@@ -10,13 +10,13 @@ If you run more than one SDR with RTLSDR-Airband, each one is its own
 panel gives you one place to see them all, edit their configs safely, and
 restart only the one you changed.
 
-![Overview: every instance with its status, frequencies and SDR window](./docs/screenshots/overview.png)
+![Overview: the channels that receive now, and each SDR's window](./docs/screenshots/overview.png)
 
 ## What it does
 
-- **See everything at a glance.** Every instance with its status, uptime,
-  frequencies, each SDR's window for new channels, and problem counters
-  such as buffer overflows or failed uploads.
+- **See everything at a glance.** The channels that receive now, each SDR's
+  window with its channels in place (and room for new ones), and the
+  instances with a problem at the top of the list.
 - **Edit configs in a form, not a text file.** Devices, channels, mixers and
   every output type (Icecast, file, UDP, PulseAudio, rdio-scanner uploads,
   and more), with drag-and-drop channel ordering and duplicate buttons.
@@ -72,10 +72,10 @@ that would cancel it.
 
 ![Hardware page](./docs/screenshots/hardware.png)
 
-**Stats** charts each channel's signal against its squelch level over the
+**Statistics** charts each channel's signal against its squelch level over the
 last hour, 6 hours or day.
 
-![Stats page](./docs/screenshots/stats.png)
+![Statistics page](./docs/screenshots/stats.png)
 
 The [user guide](./docs/guide.md) covers each page in detail.
 

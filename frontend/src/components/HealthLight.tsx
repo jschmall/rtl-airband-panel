@@ -23,8 +23,10 @@ export function healthLabel(state: UnitActiveState): string {
   return LABEL[state];
 }
 
-export function HealthLight({ state, className = "" }: { state: UnitActiveState; className?: string }) {
-  return <span aria-hidden="true" className={`inline-block h-2 w-2 flex-shrink-0 rounded-full ${LIGHT[state]} ${className}`} />;
+/** `attention` makes a running instance's light amber: it needs a restart. */
+export function HealthLight({ state, attention = false, className = "" }: { state: UnitActiveState; attention?: boolean; className?: string }) {
+  const light = state === "active" && attention ? "bg-amber-500" : LIGHT[state];
+  return <span aria-hidden="true" className={`inline-block h-2 w-2 flex-shrink-0 rounded-full ${light} ${className}`} />;
 }
 
 /** Light plus a text label, e.g. on the overview cards and instance header. */

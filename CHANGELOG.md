@@ -5,6 +5,23 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project doesn't publish to a registry, so versions are tracked via git tags
 (`vX.Y.Z`) rather than npm releases. Versions before 0.3.0 predate this file.
 
+## [0.6.77] - 2026-12-22
+
+### Changed
+
+- **The Overview is a live band view.** *Receives now* has a card for each channel
+  with an open squelch. Below it, each SDR's window is a strip with its channels
+  in place: green while they receive, and empty where a new channel fits. Uptime
+  and the overflow and failure counters are no longer on this page; Statistics,
+  Hardware and Errors have the counters. While the Overview is open, the panel
+  reads the control sockets, as it does for the Hardware page.
+- **A simpler side panel.** Instances with a problem are at the top, with one word
+  for the problem. The others show their center frequency; the serial number is in
+  the hover text. *Sort by* is gone. The connection indicator shows only when live
+  updates stop.
+- *Stats* is now *Statistics*, after Hardware in the navigation.
+- The text of the Overview, the side panel and the banners follows ASD-STE100.
+
 ## [0.6.76] - 2026-11-26
 
 ### Changed

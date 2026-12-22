@@ -464,7 +464,7 @@ export function InstanceEditPage() {
                 </span>
               )}
               <GuardedLink to="/stats" state={{ instanceName: name }} className="text-sky-400 hover:text-sky-300">
-                Stats →
+                Statistics →
               </GuardedLink>
             </p>
           )}

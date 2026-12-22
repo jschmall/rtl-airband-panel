@@ -201,7 +201,7 @@ export function StatsPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold text-slate-100">Stats</h1>
+      <h1 className="text-xl font-semibold text-slate-100">Statistics</h1>
 
       {statsError && (
         <div className="rounded border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-300">
