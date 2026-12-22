@@ -12,6 +12,7 @@ use crate::constants::{
     AUTO_PPM_MIN_VOTERS_RANGE, DEFAULT_AUTO_PPM_MAX_PPM, DEFAULT_SPLIT_MAX_FILE_TIME, DEFAULT_SPLIT_MAX_IDLE_TIME,
     DEFAULT_SPLIT_MIN_FILE_TIME, DEFAULT_SPLIT_TX_DROP_SHORTER_THAN,
 };
+use crate::labels::label;
 use crate::types::Issues;
 use crate::view::{Owner, for_each_output_list, is_scan_device, js};
 
@@ -23,21 +24,21 @@ pub fn stats_update_interval(config: &RtlAirbandConfig, issues: &mut Issues) {
         issues.error(
             "stats-update-interval-non-positive",
             "$.stats_update_interval",
-            "stats_update_interval must be greater than 0",
+            "stats_update_interval must be more than 0.",
         );
     }
 }
 
-/// Same text RTLSDR-Airband prints (helper_functions.cpp, split_file_times_constraint).
-const SPLIT_FILE_TIMES_CONSTRAINT: &str = "invalid split file time settings (need split_min_file_time >= 1.0, split_max_file_time > split_min_file_time, split_max_idle_time > 0)";
+/// Same limits as RTLSDR-Airband (helper_functions.cpp, split_file_times_constraint).
+const SPLIT_FILE_TIMES_CONSTRAINT: &str = "The split_* file times are not valid. split_min_file_time must be 1 or more. split_max_file_time must be more than split_min_file_time. split_max_idle_time must be more than 0.";
 
 fn valid_split_file_times(min: f64, max: f64, idle: f64) -> bool {
     min >= 1.0 && max > min && idle > 0.0
 }
 
-/// Same text the fork prints (helper_functions.cpp, split_tx_drop_shorter_than_constraint).
+/// Same limits as the fork (helper_functions.cpp, split_tx_drop_shorter_than_constraint).
 const SPLIT_TX_DROP_CONSTRAINT: &str =
-    "invalid split_tx_drop_shorter_than (need 0 (disabled) <= split_tx_drop_shorter_than < split_max_file_time)";
+    "Shortest recording to keep must be 0 or more, and less than split_max_file_time.";
 
 fn valid_split_tx_drop(drop: f64, max: f64) -> bool {
     drop >= 0.0 && drop < max
@@ -110,21 +111,21 @@ pub fn split_file_settings(config: &RtlAirbandConfig, issues: &mut Issues) {
                     issues.error(
                         "mixer-output-split-settings-not-allowed",
                         &path,
-                        "split_*_time settings are not allowed for mixers",
+                        "A mixer output cannot have split_*_time settings.",
                     );
                 }
                 if s.drop_shorter.is_some() {
                     issues.error(
                         "mixer-output-split-settings-not-allowed",
                         &path,
-                        "split_tx_drop_shorter_than is not allowed for mixers",
+                        "A mixer output cannot have a value for Shortest recording to keep.",
                     );
                 }
                 if s.include_start.is_some() {
                     issues.error(
                         "mixer-output-split-settings-not-allowed",
                         &path,
-                        "split_include_transmission_start is not allowed for mixers",
+                        "A mixer output cannot have the setting split_include_transmission_start.",
                     );
                 }
                 continue;
@@ -149,21 +150,21 @@ pub fn split_file_settings(config: &RtlAirbandConfig, issues: &mut Issues) {
                     issues.warning(
                         "split-settings-ignored-without-split-on-transmission",
                         &path,
-                        "split_*_time settings are ignored without split_on_transmission",
+                        "The split_*_time settings have no effect. New file for each transmission is off.",
                     );
                 }
                 if s.drop_shorter.is_some() {
                     issues.warning(
                         "split-settings-ignored-without-split-on-transmission",
                         &path,
-                        "split_tx_drop_shorter_than is ignored without split_on_transmission",
+                        "Shortest recording to keep has no effect. New file for each transmission is off.",
                     );
                 }
                 if s.include_start.is_some() {
                     issues.warning(
                         "split-settings-ignored-without-split-on-transmission",
                         &path,
-                        "split_include_transmission_start is ignored without split_on_transmission",
+                        "split_include_transmission_start has no effect. New file for each transmission is off.",
                     );
                 }
             }
@@ -191,7 +192,7 @@ pub fn auto_ppm(config: &RtlAirbandConfig, issues: &mut Issues) {
                     issues.warning(
                         "auto-ppm-settings-ignored",
                         format!("{path}.{name}"),
-                        format!("{name} is ignored without auto_ppm"),
+                        format!("{} has no effect. Automatic correction is off.", label(name)),
                     );
                 }
             }
@@ -201,7 +202,10 @@ pub fn auto_ppm(config: &RtlAirbandConfig, issues: &mut Issues) {
             issues.error(
                 "auto-ppm-driver-unsupported",
                 format!("{path}.auto_ppm"),
-                format!("auto_ppm is not supported by the {} driver (only rtlsdr devices have it)", d.device_type),
+                format!(
+                    "A device of type {} cannot have automatic correction. Only rtlsdr devices can.",
+                    d.device_type
+                ),
             );
         }
         for (name, value, (lo, hi)) in params {
@@ -211,7 +215,7 @@ pub fn auto_ppm(config: &RtlAirbandConfig, issues: &mut Issues) {
                 issues.error(
                     "auto-ppm-param-out-of-range",
                     format!("{path}.{name}"),
-                    format!("{name} must be between {} and {}", js(lo), js(hi)),
+                    format!("{} must be from {} to {}.", label(name), js(lo), js(hi)),
                 );
             }
         }
@@ -223,7 +227,11 @@ pub fn auto_ppm(config: &RtlAirbandConfig, issues: &mut Issues) {
             issues.error(
                 "auto-ppm-correction-outside-limit",
                 format!("{path}.correction"),
-                format!("correction {} is outside auto_ppm_max_ppm (+/-{})", js(correction), js(max_ppm)),
+                format!(
+                    "Correction is {} ppm. This is more than the maximum correction of {} ppm.",
+                    js(correction),
+                    js(max_ppm)
+                ),
             );
         }
     }
@@ -241,7 +249,7 @@ fn min_voters(d: &Device, path: &str, issues: &mut Issues) {
     let path = format!("{path}.auto_ppm_min_voters");
     if is_scan_device(d) {
         if voters > 1.0 {
-            issues.error("auto-ppm-min-voters-scan", path, "auto_ppm_min_voters must be 1 in scan mode");
+            issues.error("auto-ppm-min-voters-scan", path, "Minimum channels in agreement must be 1 in scan mode.");
         }
         return;
     }
@@ -250,7 +258,11 @@ fn min_voters(d: &Device, path: &str, issues: &mut Issues) {
         issues.error(
             "auto-ppm-min-voters-over-capacity",
             path,
-            format!("auto_ppm_min_voters ({}) is more than the device's {} channel(s)", js(voters), js(capacity)),
+            format!(
+                "Minimum channels in agreement is {}, but the number of channels in this device is {}.",
+                js(voters),
+                js(capacity)
+            ),
         );
     }
 }
@@ -265,14 +277,14 @@ pub fn unknown_settings(config: &RtlAirbandConfig, issues: &mut Issues) {
                 issues.warning(
                     "squelch-deprecated",
                     setting_path,
-                    "'squelch' no longer supported and will be ignored, use 'squelch_threshold' or 'squelch_snr_threshold' instead",
+                    "rtl_airband ignores the old setting squelch. Use Squelch level or Squelch SNR.",
                 );
             } else {
                 issues.warning(
                     "unknown-setting-preserved",
                     setting_path,
                     format!(
-                        "setting '{}' is not recognized by the panel; it is kept exactly as written but can't be edited here",
+                        "The panel does not know the setting {}. It keeps the setting, but you cannot change it here.",
                         s.name
                     ),
                 );

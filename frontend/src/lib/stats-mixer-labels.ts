@@ -52,8 +52,8 @@ export function buildMixerLookups(config: RtlAirbandConfig): MixerLookups {
     device.channels.forEach((channel) => {
       if (channel.disable) return;
       const channelLabel = isMultichannelChannel(channel)
-        ? `${(channel.freq / 1e6).toFixed(4)} MHz${channel.label ? ` — ${channel.label}` : ""}`
-        : `Scan channel (Device ${deviceIndex} — ${device.type})`;
+        ? `${(channel.freq / 1e6).toFixed(4)} MHz${channel.label ? `: ${channel.label}` : ""}`
+        : `Scan channel (Device ${deviceIndex}: ${device.type})`;
 
       channel.outputs.forEach((output) => {
         if (output.disable || output.type !== "mixer") return;
@@ -109,7 +109,7 @@ export function resolveMixerSampleLabel(metric: string, labels: Record<string, s
     const inputIndex = labels["input"];
     if (inputIndex === undefined) return undefined;
     const channel = lookups.inputChannels.get(`${mixerIndex}:${inputIndex}`);
-    return channel ? `${mixerName} — ${channel}` : `Mixer ${mixerName}, Input ${inputIndex}`;
+    return channel ? `${mixerName}, ${channel}` : `Mixer ${mixerName}, Input ${inputIndex}`;
   }
   if (metric === "output_overrun_count") return `Mixer ${mixerName}`;
   return undefined;

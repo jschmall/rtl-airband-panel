@@ -28,10 +28,7 @@ pub fn mixer_references(config: &RtlAirbandConfig, issues: &mut Issues) {
             issues.error(
                 "mixer-reference-not-found",
                 path,
-                format!(
-                    "output routes into mixer '{}', which has no matching entry in the top-level mixers list",
-                    m.name
-                ),
+                format!("This output sends audio to mixer \"{}\", but there is no mixer with that name.", m.name),
             );
         }
     }
@@ -51,10 +48,7 @@ pub fn mixer_unused(config: &RtlAirbandConfig, issues: &mut Issues) {
         issues.error(
             "mixer-unused",
             format!("$.mixers[{mi}]"),
-            format!(
-                "mixer '{}' has no channel outputs routed into it; RTLSDR-Airband has nothing to write to this mixer and will exit at startup",
-                mixer.name
-            ),
+            format!("No channel sends audio to mixer \"{}\". rtl_airband cannot start with this mixer.", mixer.name),
         );
     }
 }
@@ -66,7 +60,7 @@ pub fn mixer_nested_outputs(config: &RtlAirbandConfig, issues: &mut Issues) {
         for (oi, output) in mixer.outputs.iter().enumerate() {
             let path = format!("$.mixers[{mi}].outputs[{oi}]");
             if matches!(output, Output::RawFile(_)) {
-                issues.error("mixer-output-rawfile-not-allowed", &path, "rawfile output is not allowed for mixers");
+                issues.error("mixer-output-rawfile-not-allowed", &path, "A mixer cannot have a rawfile output.");
             }
             let split = match output {
                 Output::File(o) => o.split_on_transmission,
@@ -77,7 +71,7 @@ pub fn mixer_nested_outputs(config: &RtlAirbandConfig, issues: &mut Issues) {
                 issues.error(
                     "mixer-output-split-on-transmission-not-allowed",
                     &path,
-                    "split_on_transmission is not allowed for mixers",
+                    "A mixer output cannot make a new file for each transmission.",
                 );
             }
             if let Output::Pulse(p) = output
@@ -86,7 +80,7 @@ pub fn mixer_nested_outputs(config: &RtlAirbandConfig, issues: &mut Issues) {
                 issues.error(
                     "mixer-output-pulse-stream-name-required",
                     &path,
-                    "pulse outputs of mixers must have stream_name defined",
+                    "This PulseAudio output has no stream name. On a mixer, it must have one.",
                 );
             }
         }
@@ -102,7 +96,7 @@ pub fn mixer_output_balance(config: &RtlAirbandConfig, issues: &mut Issues) {
             issues.error(
                 "mixer-output-balance-out-of-range",
                 path,
-                format!("balance {} is out of allowed range <-1.0;1.0>", js(b)),
+                format!("Balance is {}. It must be from -1.0 to 1.0.", js(b)),
             );
         }
     }
@@ -116,7 +110,7 @@ pub fn mixer_reserve_inputs(config: &RtlAirbandConfig, issues: &mut Issues) {
             issues.error(
                 "mixer-reserve-inputs-negative",
                 format!("$.mixers[{mi}]"),
-                format!("reserve_inputs {} must not be negative", js(r)),
+                format!("Reserve inputs is {}. It must be 0 or more.", js(r)),
             );
         }
     }
@@ -131,13 +125,17 @@ pub fn mixer_remote_inputs(config: &RtlAirbandConfig, issues: &mut Issues) {
         for (ri, input) in mixer.remote_inputs.iter().flatten().enumerate() {
             let path = format!("$.mixers[{mi}].remote_inputs[{ri}]");
             if input.listen_path.trim().is_empty() {
-                issues.error("mixer-remote-input-listen-path-empty", &path, "listen_path must not be empty");
+                issues.error(
+                    "mixer-remote-input-listen-path-empty",
+                    &path,
+                    "This remote input has no socket path. Enter one.",
+                );
             }
             if input.stream_id < 0.0 {
                 issues.error(
                     "mixer-remote-input-stream-id-negative",
                     &path,
-                    format!("stream_id {} must not be negative", js(input.stream_id)),
+                    format!("Stream ID is {}. It must be 0 or more.", js(input.stream_id)),
                 );
             }
             if let Some(b) = input.balance
@@ -146,7 +144,7 @@ pub fn mixer_remote_inputs(config: &RtlAirbandConfig, issues: &mut Issues) {
                 issues.error(
                     "mixer-remote-input-balance-out-of-range",
                     &path,
-                    format!("balance {} is out of allowed range <-1.0;1.0>", js(b)),
+                    format!("Balance is {}. It must be from -1.0 to 1.0.", js(b)),
                 );
             }
             let ids = seen.entry(input.listen_path.as_str()).or_default();
@@ -154,7 +152,7 @@ pub fn mixer_remote_inputs(config: &RtlAirbandConfig, issues: &mut Issues) {
                 issues.error(
                     "mixer-remote-input-duplicate-stream-id",
                     &path,
-                    format!("duplicate stream_id {} for listen_path {}", js(input.stream_id), input.listen_path),
+                    format!("Two remote inputs use stream ID {} on the socket path {}. Each must have a different stream ID.", js(input.stream_id), input.listen_path),
                 );
             } else {
                 ids.push(input.stream_id);

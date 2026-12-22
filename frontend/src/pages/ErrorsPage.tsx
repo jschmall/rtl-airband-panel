@@ -39,15 +39,15 @@ const dayOf = (ts: number) =>
 const SOURCE: Record<string, string> = {
   log: "Log",
   counter: "Counter",
-  "unit-failed": "systemd",
-  "unit-stopped": "systemd",
+  "unit-failed": "Service",
+  "unit-stopped": "Service",
 };
 
 const SOURCE_TOOLTIP: Record<string, string> = {
-  log: "A line from the instance's journal (rtl_airband's own log, or systemd's lines about the unit).",
-  counter: "A problem counter in the instance's stats went up, e.g. Icecast disconnects or dropped samples. Shows how much it rose since the last event.",
-  "unit-failed": "The instance's systemd unit changed state.",
-  "unit-stopped": "The instance's systemd unit changed state.",
+  log: "A line from the log of the instance.",
+  counter: "A problem counter increased. The entry shows the increase since the last entry.",
+  "unit-failed": "The service of the instance changed its state.",
+  "unit-stopped": "The service of the instance changed its state.",
 };
 
 const HINT_CLASS = "cursor-help text-[10px] text-slate-500 underline decoration-dotted decoration-slate-600 underline-offset-2";
@@ -91,7 +91,7 @@ function MarkerRow({
   const style = MARKER_STYLE[event.kind] ?? MARKER_STYLE.restart!;
   const skipped = (event.detail?.skippedRequiresRestart as string[] | undefined) ?? [];
   const applied = (event.detail?.applied as string[] | undefined) ?? [];
-  const title = [new Date(event.ts).toISOString(), ...applied.map((a) => `applied: ${a}`), ...skipped.map((s) => `needs restart: ${s}`)].join("\n");
+  const title = [new Date(event.ts).toISOString(), ...applied.map((a) => `active: ${a}`), ...skipped.map((s) => `needs a restart: ${s}`)].join("\n");
   return (
     <li className={`flex items-center gap-2 py-2 ${acknowledged ? "opacity-60" : ""}`} title={title} data-kind={event.kind}>
       <span aria-hidden="true" className={`w-3 flex-shrink-0 border-t-2 sm:w-8 ${style.line}`} />
@@ -104,7 +104,7 @@ function MarkerRow({
           <Tooltip
             content={guide.summary}
             onClick={() => onOpenGuide(guide.id)}
-            label="What this means"
+            label="About this restart"
             className="ml-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full border border-current text-[10px] font-semibold leading-none opacity-70 hover:opacity-100 focus-visible:opacity-100"
           >
             ?
@@ -158,15 +158,15 @@ function EventRow({
           )}
           {d.heuristic === true && (
             <Tooltip
-              content="Logged without -j, so rtl_airband's own level isn't known: this line was flagged by keywords (error, failed, lost connection, …). Turn on JSON logging for exact levels."
+              content="The panel found a word such as error or failed in this line. For exact levels, turn on JSON logs for the instance."
               className={HINT_CLASS}
             >
-              keyword match
+              Found by keyword
             </Tooltip>
           )}
           {repeated > 0 && (
-            <Tooltip content="The same line was logged this many more times in the minute before this one" className={HINT_CLASS}>
-              +{repeated} repeats
+            <Tooltip content="The log had the same line this number of times in the minute before." className={HINT_CLASS}>
+              +{repeated} times
             </Tooltip>
           )}
           {guide && (
@@ -176,7 +176,7 @@ function EventRow({
               expanded={open}
               className="rounded border border-sky-500/40 px-2 py-1.5 text-[11px] font-medium text-sky-300 lg:px-1.5 lg:py-0 lg:text-[10px] hover:bg-sky-500/10 focus-visible:bg-sky-500/10"
             >
-              {open ? "Hide fix" : "How to fix"}
+              {open ? "Hide" : "How to correct this"}
             </Tooltip>
           )}
         </div>
@@ -189,7 +189,7 @@ function EventRow({
             </p>
             <GuideDetail entry={guide} />
             <button type="button" onClick={() => onOpenGuide(guide.id)} className="mt-1.5 text-xs text-sky-400 hover:text-sky-300">
-              Open in the guide ↑
+              Show in the guide
             </button>
           </div>
         )}
@@ -251,7 +251,7 @@ export function ErrorsPage() {
 
   function acknowledgeAll() {
     const filtered = instance !== "" || level !== "all";
-    if (filtered && !window.confirm("Acknowledge everything? This also covers entries your filters are hiding, on every instance.")) return;
+    if (filtered && !window.confirm("Acknowledge all errors? This includes the errors of all instances, and the errors that your filters hide.")) return;
     setAcknowledging(true);
     void errorLog.acknowledgeAll().finally(() => setAcknowledging(false));
   }
@@ -264,13 +264,9 @@ export function ErrorsPage() {
       <div>
         <h1 className="text-lg font-semibold text-slate-100">Errors</h1>
         <p className="text-sm text-slate-400">
-          Failures, errors and oddities from every instance's log, stats and systemd unit, newest first. Restarts and live applies are marked in
-          between, so you can tell whether a problem came before or after a change. Use <span className="text-sky-300">How to fix</span> on an
-          event, or the guide below, for what usually causes it.
+          Problems of all instances, the newest first. Lines show each restart and live change.
         </p>
       </div>
-
-      <ErrorGuide counts={counts} jump={jump} />
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <label className="flex items-center gap-2 text-sm text-slate-400">
@@ -302,17 +298,17 @@ export function ErrorsPage() {
         </label>
         <label className="flex items-center gap-2 text-sm text-slate-400">
           <input type="checkbox" checked={showMarkers} onChange={(e) => setShowMarkers(e.target.checked)} className="accent-sky-500" />
-          Restart markers
+          Show restarts
         </label>
         <label className="flex items-center gap-2 text-sm text-slate-400">
           <input type="checkbox" checked={showAcknowledged} onChange={(e) => setShowAcknowledged(e.target.checked)} className="accent-sky-500" />
-          Show acknowledged
+          Show acknowledged errors
         </label>
         <button
           type="button"
           disabled={!anyUnacknowledged || acknowledging}
           onClick={acknowledgeAll}
-          title="Clears this list and the count next to Errors, for every instance and in every browser. Nothing is deleted: Show acknowledged brings entries back."
+          title="This clears the list and the error count in all browsers. It does not delete the errors. To see them again, select Show acknowledged errors."
           className="rounded-md border border-slate-700 px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-800 disabled:opacity-50 sm:ml-auto"
         >
           {acknowledging ? "Acknowledging…" : "Acknowledge all"}
@@ -326,10 +322,10 @@ export function ErrorsPage() {
       ) : rows.length === 0 ? (
         <p className="text-sm text-slate-400">
           {log.events.length === 0
-            ? "Nothing logged yet."
+            ? "There are no errors."
             : listed.length === 0
-              ? "No new errors. Earlier entries are acknowledged; tick Show acknowledged to see them."
-              : "Nothing matches these filters."}
+              ? "There are no new errors."
+              : "No errors agree with these filters."}
         </p>
       ) : (
         <ol className="rounded-lg border border-slate-800 bg-slate-900/50 px-3 py-2 sm:px-4">
@@ -368,9 +364,11 @@ export function ErrorsPage() {
           }}
           className="rounded-md border border-slate-700 px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-800 disabled:opacity-50"
         >
-          {loadingOlder ? "Loading…" : "Load older"}
+          {loadingOlder ? "Loading…" : "Show older errors"}
         </button>
       )}
+
+      <ErrorGuide counts={counts} jump={jump} />
     </div>
   );
 }

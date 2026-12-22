@@ -87,7 +87,7 @@ describe("ErrorsPage Show filter", () => {
   it("leaves markers to the checkbox under every option", async () => {
     const user = userEvent.setup();
     await open();
-    await user.click(screen.getByRole("checkbox", { name: "Restart markers" }));
+    await user.click(screen.getByRole("checkbox", { name: "Show restarts" }));
     for (const level of ["all", "error", "warning"]) {
       await user.selectOptions(showSelect(), level);
       expect(screen.queryByText(RESTART)).not.toBeInTheDocument();
@@ -113,12 +113,12 @@ describe("ErrorsPage Show filter", () => {
     const user = userEvent.setup();
     const first = await open();
     await user.selectOptions(screen.getByRole("combobox", { name: /^Instance/ }), "tower");
-    await user.click(screen.getByRole("checkbox", { name: "Restart markers" }));
+    await user.click(screen.getByRole("checkbox", { name: "Show restarts" }));
     first.unmount();
 
     renderPage("/errors", "/errors", <ErrorsPage />);
     expect(await screen.findByRole<HTMLSelectElement>("combobox", { name: /^Instance/ })).toHaveValue("");
-    expect(screen.getByRole("checkbox", { name: "Restart markers" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Show restarts" })).toBeChecked();
   });
 
   it("falls back to the default for a stored value it doesn't recognise", async () => {
@@ -156,7 +156,7 @@ describe("ErrorsPage acknowledging", () => {
     return { view, log, badge: () => log.unacknowledgedProblems(log.errorLog.get()).count };
   }
   const button = () => screen.findByRole("button", { name: "Acknowledge all" });
-  const toggle = () => screen.getByRole("checkbox", { name: "Show acknowledged" });
+  const toggle = () => screen.getByRole("checkbox", { name: "Show acknowledged errors" });
 
   beforeEach(() => {
     api.acknowledgeEvents.mockReset();
@@ -177,7 +177,7 @@ describe("ErrorsPage acknowledging", () => {
     await user.click(await button());
     expect(api.acknowledgeEvents).toHaveBeenCalledExactlyOnceWith(5);
     expect(confirm).not.toHaveBeenCalled();
-    expect(await screen.findByText(/^No new errors/)).toBeInTheDocument();
+    expect(await screen.findByText(/^There are no new errors/)).toBeInTheDocument();
     expect(visibleRows()).toEqual([]);
     expect(screen.queryByText(RESTART)).not.toBeInTheDocument();
     expect(badge()).toBe(0);
@@ -188,7 +188,7 @@ describe("ErrorsPage acknowledging", () => {
     api.listEvents.mockResolvedValue({ events: EVENTS, acknowledgedId: 5 });
     const user = userEvent.setup();
     const { badge } = await openFresh();
-    expect(await screen.findByText(/^No new errors/)).toBeInTheDocument();
+    expect(await screen.findByText(/^There are no new errors/)).toBeInTheDocument();
     expect(badge()).toBe(0);
     expect(await button()).toBeDisabled();
     await user.click(toggle());
@@ -241,8 +241,8 @@ describe("ErrorsPage acknowledging", () => {
     const user = userEvent.setup();
     await openFresh();
     await screen.findByText("row 400");
-    expect(screen.queryByRole("button", { name: "Load older" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show older errors" })).not.toBeInTheDocument();
     await user.click(toggle());
-    expect(screen.getByRole("button", { name: "Load older" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show older errors" })).toBeInTheDocument();
   });
 });

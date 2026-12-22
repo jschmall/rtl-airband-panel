@@ -55,8 +55,8 @@ describe("buildMixerLookups", () => {
 
     expect(inputChannels).toEqual(
       new Map([
-        ["0:0", "151.1900 MHz — Tac 4"],
-        ["0:1", "151.2575 MHz — Tac 1"],
+        ["0:0", "151.1900 MHz: Tac 4"],
+        ["0:1", "151.2575 MHz: Tac 1"],
       ])
     );
   });
@@ -87,7 +87,7 @@ describe("buildMixerLookups", () => {
       mixers,
     });
 
-    expect(inputChannels).toEqual(new Map([["0:0", "151.3000 MHz — Kept"]]));
+    expect(inputChannels).toEqual(new Map([["0:0", "151.3000 MHz: Kept"]]));
   });
 
   it("labels a scan-mode channel's mixer input by device index and type", () => {
@@ -108,7 +108,7 @@ describe("buildMixerLookups", () => {
       mixers,
     });
 
-    expect(inputChannels).toEqual(new Map([["0:0", "Scan channel (Device 0 — rtlsdr)"]]));
+    expect(inputChannels).toEqual(new Map([["0:0", "Scan channel (Device 0: rtlsdr)"]]));
   });
 
   it("numbers a mixer's remote_inputs entries first (matching parse_mixers() running before parse_devices()), then channel-routed inputs after", () => {
@@ -141,7 +141,7 @@ describe("buildMixerLookups", () => {
       new Map([
         ["0:0", "Site 2 ch A"],
         ["0:1", "Remote input (stream 1)"],
-        ["0:2", "151.1900 MHz — Tac 4"],
+        ["0:2", "151.1900 MHz: Tac 4"],
       ])
     );
   });
@@ -233,12 +233,12 @@ describe("resolveDeviceChannelLabel", () => {
 describe("resolveMixerSampleLabel", () => {
   const lookups = {
     mixerNames: new Map([["0", "bcfy_1"]]),
-    inputChannels: new Map([["0:1", "151.1900 MHz — Tac 4"]]),
+    inputChannels: new Map([["0:1", "151.1900 MHz: Tac 4"]]),
     deviceChannels: new Map(),
   };
 
   it("resolves an input_overrun_count sample to the mixer name and feeding channel", () => {
-    expect(resolveMixerSampleLabel("input_overrun_count", { mixer: "0", input: "1" }, lookups)).toBe("bcfy_1 — 151.1900 MHz — Tac 4");
+    expect(resolveMixerSampleLabel("input_overrun_count", { mixer: "0", input: "1" }, lookups)).toBe("bcfy_1, 151.1900 MHz: Tac 4");
   });
 
   it("falls back to raw indices when the input isn't in the lookup (e.g. config out of sync with the running stats)", () => {

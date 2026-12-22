@@ -4,13 +4,14 @@
 //! v0.4.110's scripts/gen-parity-goldens.mjs) over fixtures/*.conf,
 //! airband-config's corpus, and tests/corpus/*.conf, and are now frozen: the
 //! TS backend was removed in v0.4.111. The Rust validator must still report
-//! exactly the same errors and warnings (code, path, message, order) for
-//! each. Add new cases as ordinary tests (see tests/fork_v6.rs).
+//! exactly the same errors and warnings (severity, code, path, order) for
+//! each. The message text is not compared: it was rewritten in ASD-STE100 in
+//! v0.6.82, and the goldens keep the TS wording. Add new cases as ordinary tests (see tests/fork_v6.rs).
 
 use std::path::{Path, PathBuf};
 
 use airband_config::parse_config_file;
-use airband_validate::{ValidationResult, validate_config};
+use airband_validate::{Severity, ValidationResult, validate_config};
 
 /// Inputs whose recorded result no longer applies, each covered by an ordinary test instead.
 /// bin-collision*: the fork picks the nearest FFT bin since v7.6.0 (tests/fork_v7_6.rs).
@@ -35,6 +36,11 @@ fn inputs() -> Vec<PathBuf> {
     files
 }
 
+/// A result without its message text, which the goldens no longer match.
+fn outline(r: &ValidationResult) -> Vec<(Severity, &str, &str)> {
+    r.errors.iter().chain(&r.warnings).map(|i| (i.severity, i.code.as_str(), i.path.as_str())).collect()
+}
+
 fn check(input: &Path) -> Result<bool, String> {
     let name = input.file_stem().unwrap().to_string_lossy().to_string();
     if SUPERSEDED.contains(&name.as_str()) {
@@ -50,7 +56,7 @@ fn check(input: &Path) -> Result<bool, String> {
     )
     .unwrap();
     let got = validate_config(&domain);
-    if got != golden {
+    if outline(&got) != outline(&golden) {
         let show = |r: &ValidationResult| serde_json::to_string_pretty(r).unwrap();
         return Err(format!("{name}: validation differs\n--- rust\n{}\n--- ts\n{}", show(&got), show(&golden)));
     }

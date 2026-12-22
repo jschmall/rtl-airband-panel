@@ -18,7 +18,7 @@ pub fn fft_size(config: &RtlAirbandConfig, issues: &mut Issues) {
             "fft-size-invalid",
             "$.fft_size",
             format!(
-                "fft_size {} is invalid (must be a power of two in range {}-{})",
+                "FFT size is {}. It must be a power of two from {} to {}.",
                 js(n),
                 js(MIN_FFT_SIZE),
                 js(MAX_FFT_SIZE)
@@ -36,7 +36,7 @@ pub fn shout_metadata_delay(config: &RtlAirbandConfig, issues: &mut Issues) {
         issues.error(
             "shout-metadata-delay-out-of-range",
             "$.shout_metadata_delay",
-            format!("shout_metadata_delay {} is out of allowed range (0-{})", js(d), js(MAX_SHOUT_METADATA_DELAY)),
+            format!("Stream title delay is {} s. It must be from 0 to {} s.", js(d), js(MAX_SHOUT_METADATA_DELAY)),
         );
     }
 }
@@ -47,7 +47,7 @@ pub fn stats_http(config: &RtlAirbandConfig, issues: &mut Issues) {
         issues.error(
             "stats-http-address-and-port-must-be-set-together",
             "$",
-            "stats_http_address and stats_http_port must be set together",
+            "Set the statistics HTTP address and the statistics HTTP port together. Only one of them has a value.",
         );
     }
     if let Some(port) = config.stats_http_port
@@ -56,7 +56,7 @@ pub fn stats_http(config: &RtlAirbandConfig, issues: &mut Issues) {
         issues.error(
             "stats-http-port-out-of-range",
             "$.stats_http_port",
-            "stats_http_port must be between 1 and 65535",
+            "Statistics HTTP port must be from 1 to 65535.",
         );
     }
 }
@@ -67,7 +67,7 @@ pub fn control_socket_path(config: &RtlAirbandConfig, issues: &mut Issues) {
         issues.error(
             "control-socket-path-empty",
             "$.control_socket_path",
-            "control_socket_path, if set, must not be empty",
+            "The control socket path is empty. Enter a path, or remove the setting.",
         );
     }
 }
@@ -80,7 +80,7 @@ pub fn fm_demod(config: &RtlAirbandConfig, issues: &mut Issues) {
         issues.error(
             "fm-demod-invalid",
             "$.fm_demod",
-            format!("fm_demod \"{value}\" is invalid (must be \"{a}\", \"{b}\" or \"{c}\")"),
+            format!("FM demodulator \"{value}\" is not valid. Use \"{a}\", \"{b}\" or \"{c}\"."),
         );
     }
 }

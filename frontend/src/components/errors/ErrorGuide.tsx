@@ -25,7 +25,7 @@ export function GuideDetail({ entry }: { entry: GuideEntry }) {
   return (
     <div className="grid gap-x-6 gap-y-2 text-xs sm:grid-cols-2">
       <div>
-        <p className="font-medium text-slate-300">Likely causes</p>
+        <p className="font-medium text-slate-300">Possible causes</p>
         <ul className="mt-0.5 list-disc space-y-0.5 pl-4 text-slate-400">
           {entry.causes.map((c) => (
             <li key={c}>
@@ -35,7 +35,7 @@ export function GuideDetail({ entry }: { entry: GuideEntry }) {
         </ul>
       </div>
       <div>
-        <p className="font-medium text-slate-300">How to fix</p>
+        <p className="font-medium text-slate-300">Corrections</p>
         <ul className="mt-0.5 list-disc space-y-0.5 pl-4 text-slate-400">
           {entry.fixes.map((f) => (
             <li key={f}>
@@ -84,7 +84,7 @@ function GuideItem({
             <span className="text-sm font-medium text-slate-200">{entry.title}</span>
             {count > 0 && (
               <span className="rounded border border-amber-500/40 bg-amber-500/10 px-1.5 text-[10px] font-medium text-amber-300">
-                {count} in log
+                {count} in the list
               </span>
             )}
           </span>
@@ -161,9 +161,9 @@ export function ErrorGuide({ counts, jump }: { counts: ReadonlyMap<string, numbe
       className="rounded-lg border border-slate-800 bg-slate-900/50 px-3 py-2 sm:px-4"
       title={
         <span className="flex flex-wrap items-baseline gap-x-2">
-          <span className="text-sm font-semibold text-slate-200">Common errors and how to fix them</span>
+          <span className="text-sm font-semibold text-slate-200">How to correct common errors</span>
           <span className="text-xs text-slate-500">
-            {seenKinds > 0 ? `${seenKinds} kind${seenKinds === 1 ? "" : "s"} in the loaded log` : `${ERROR_GUIDE.length} kinds`}
+            {seenKinds > 0 ? `${seenKinds} type${seenKinds === 1 ? "" : "s"} in the list` : `${ERROR_GUIDE.length} types`}
           </span>
         </span>
       }

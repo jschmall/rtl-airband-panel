@@ -5,6 +5,38 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project doesn't publish to a registry, so versions are tracked via git tags
 (`vX.Y.Z`) rather than npm releases. Versions before 0.3.0 predate this file.
 
+## [0.6.83] - 2026-12-22
+
+### Changed
+
+- **Merged the `pages-cleanup` branch into `master` (0.6.81 and 0.6.82).** The Hardware,
+  Statistics and Errors pages are simpler, and the validation messages follow ASD-STE100.
+  See those entries for details.
+
+## [0.6.82] - 2026-12-22
+
+### Changed
+
+- **Validation messages follow ASD-STE100.** Each error and warning, and its *How to
+  correct this* text, uses short sentences and the setting names that the editor shows.
+  The rules, the issue codes and the paths have not changed.
+- The parity test compares the severity, code, path and order of each issue with the frozen
+  golden files, but not the message text. The golden files have not changed.
+
+## [0.6.81] - 2026-12-22
+
+### Changed
+
+- **Hardware:** a healthy SDR is one line, and its card opens on a click. An SDR with a
+  problem opens by itself, names the problem, and stays open until you close it. A
+  problem that is only in the log shows on the line, with a link to *Errors*.
+- **Statistics:** the instance list has the correct label (it was *Device*). The channel
+  counters are above the closed sections, and the CTCSS counter shows only for a channel
+  that uses a tone.
+- **Errors:** the introduction is shorter, and the guide is below the list.
+- The text of these three pages, with the error guide, follows ASD-STE100. Messages that
+  come from the server have not changed.
+
 ## [0.6.80] - 2026-12-22
 
 ### Changed

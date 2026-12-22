@@ -43,7 +43,7 @@ function formatTooltipLabel(ts: number): string {
   return new Date(ts).toLocaleString();
 }
 
-export function SeriesChart({ title, series, emptyMessage = "No data in this time range yet.", tooltip }: SeriesChartProps) {
+export function SeriesChart({ title, series, emptyMessage = "There is no data for this time.", tooltip }: SeriesChartProps) {
   const [showTable, setShowTable] = useState(false);
   const data = useMemo(() => mergeByTimestamp(series), [series]);
   const hasData = data.length > 0;
@@ -62,7 +62,7 @@ export function SeriesChart({ title, series, emptyMessage = "No data in this tim
         </h3>
         {hasData && (
           <button type="button" onClick={() => setShowTable((v) => !v)} className="flex-shrink-0 py-2 text-xs text-sky-400 hover:text-sky-300 lg:py-0">
-            {showTable ? "View chart" : "View table"}
+            {showTable ? "Show chart" : "Show table"}
           </button>
         )}
       </div>

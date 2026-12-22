@@ -1,11 +1,13 @@
 //! Semantic validation for RTLSDR-Airband instance configs. Rust port of
-//! v0.4.110's backend/validate: same checks, codes, paths, messages, and issue order,
+//! v0.4.110's backend/validate: same checks, codes, paths and issue order,
+//! with the messages in ASD-STE100 (short sentences, the panel's own labels),
 //! plus checks for RTLSDR-Airband v5.5/v6.3 settings and for settings the
 //! panel keeps without modeling (see `checks::fork_v6`).
 
 mod checks;
 pub mod constants;
 pub mod hints;
+mod labels;
 mod types;
 mod view;
 

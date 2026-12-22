@@ -1,4 +1,4 @@
-import { memo, useState, type ReactNode } from "react";
+import { memo, useEffect, useId, useState, type ReactNode } from "react";
 import type { SdrHealth } from "../../api/client.js";
 import {
   autoPpmSummary,
@@ -12,6 +12,8 @@ import {
   gainAdvice,
   gainText,
   instanceEditorHref,
+  needsAttention,
+  problemsOf,
   saveCorrectionHref,
   sdrEditorHref,
   sdrTitle,
@@ -118,11 +120,12 @@ const ISSUE_BADGE: Record<IssueLevel | "ok", string> = {
   ok: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300",
 };
 
-/** "OK", or how many findings with the worst one's colour; the tooltip lists them. */
+/** "OK", or how many problems with the worst one's colour; the tooltip lists everything. */
 function IssueBadge({ issues }: { issues: readonly SdrIssue[] }) {
   const worst = issues[0]?.level ?? "ok";
-  const text = issues.length === 0 ? "OK" : `${issues.length} issue${issues.length === 1 ? "" : "s"}`;
-  const content = issues.length === 0 ? "Nothing to flag on this SDR right now." : issues.map((i) => `• ${i.text}`).join("\n");
+  const problems = problemsOf(issues).length;
+  const text = problems > 0 ? `${problems} problem${problems === 1 ? "" : "s"}` : issues.length > 0 ? "Information" : "OK";
+  const content = issues.length === 0 ? "This SDR has no problems." : issues.map((i) => `• ${i.text}`).join("\n");
   return (
     <Tooltip content={content} className={`cursor-help rounded border px-1.5 text-[11px] font-medium ${ISSUE_BADGE[worst]}`}>
       {text}
@@ -137,32 +140,39 @@ function AutoPpmRow({ instance, sdr }: { instance: string; sdr: SdrHealth }) {
   if (!a || !summary) return null;
   const unsaved = unsavedAutoCorrection(sdr);
   const age = a.lastAdjustAgeS === null ? null : a.lastAdjustAgeS < 120 ? `${a.lastAdjustAgeS} s ago` : `${Math.round(a.lastAdjustAgeS / 60)} min ago`;
+  const limits = [
+    `Channels in use: ${a.contributing} of ${a.eligible}.`,
+    `Interval: ${a.intervalS} s.`,
+    `Maximum correction: ${a.maxPpm} ppm.`,
+    a.deadbandPpm !== null && `Error to ignore: ${a.deadbandPpm.toFixed(2)} ppm.`,
+    a.minVoters !== null && a.minVoters > 1 && `Minimum channels in agreement: ${a.minVoters}.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
     <div className="mb-3 rounded-md border border-slate-800 bg-slate-950/40 px-3 py-2 text-xs">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <span className="text-slate-400">
-          <Tooltip content={HARDWARE_TOOLTIPS.autoPpm} className="cursor-help underline decoration-dotted decoration-slate-600 underline-offset-2">
-            Auto PPM
+          <Tooltip content={`${HARDWARE_TOOLTIPS.autoPpm}\n${limits}`} className="cursor-help underline decoration-dotted decoration-slate-600 underline-offset-2">
+            Automatic correction
           </Tooltip>
         </span>
         <span className="tabular-nums text-slate-200">
-          live {sdr.correction ?? "?"} ppm · config {sdr.configCorrection ?? 0} ppm
+          {sdr.correction ?? "?"} ppm now, {sdr.configCorrection ?? 0} ppm in the config
         </span>
         {a.enabled && (
           <span className="tabular-nums text-slate-400">
-            {a.contributing}/{a.eligible} channel{a.eligible === 1 ? "" : "s"} voting · {a.adjustments} adjustment{a.adjustments === 1 ? "" : "s"}
-            {age ? ` (last ${age})` : ""} · every {a.intervalS} s, max ±{a.maxPpm} ppm
-            {a.deadbandPpm !== null ? ` · deadband ±${a.deadbandPpm.toFixed(2)} ppm` : ""}
-            {a.minVoters !== null && a.minVoters > 1 ? ` · needs ${a.minVoters} voters` : ""}
+            {a.adjustments} adjustment{a.adjustments === 1 ? "" : "s"}
+            {age ? `, the last ${age}` : ""}
           </span>
         )}
         {unsaved !== null && (
           <GuardedLink
             to={saveCorrectionHref(instance, sdr, unsaved)}
             className="rounded border border-sky-500/50 lg:ml-auto px-2 py-0.5 font-medium text-sky-300 hover:bg-sky-500/10"
-            title="Opens the editor with this correction filled in, to review and save. auto_ppm starts from the config's correction after every restart."
+            title="This opens the editor with the new correction. Examine it, then save it. Each restart uses the correction in the config."
           >
-            Save {unsaved} ppm to config…
+            Save {unsaved} ppm to the config…
           </GuardedLink>
         )}
       </div>
@@ -171,42 +181,91 @@ function AutoPpmRow({ instance, sdr }: { instance: string; sdr: SdrHealth }) {
   );
 }
 
+/**
+ * One SDR: a line while it's healthy, its full card on a press. An SDR that
+ * needs attention opens by itself, and then stays open until someone closes
+ * it, so the page doesn't move as a finding comes and goes.
+ */
 function SdrCardImpl({ instance, sdr, live, history, issues, notLive }: SdrCardProps) {
-  const [showChannels, setShowChannels] = useState(false);
-  const series = (pick: (p: HistoryPoint) => number | null) => history.map((p) => ({ ts: p.ts, value: pick(p) }));
-  const openCount = sdr.channels.filter((c) => c.squelchOpen).length;
-  const stateBad = sdr.state !== null && sdr.state !== "running";
+  const attention = needsAttention(issues);
+  const [open, setOpen] = useState(attention);
+  useEffect(() => {
+    if (attention) setOpen(true);
+  }, [attention]);
+  const detailsId = useId();
+  const title = sdrTitle(sdr);
+  const problems = problemsOf(issues);
 
   return (
-    <section className="rounded-lg border border-slate-700 bg-slate-900/60 p-3 lg:p-4" aria-label={`${instance} ${sdrTitle(sdr)}`}>
-      <header className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h3 className="font-medium text-slate-100">
-          <GuardedLink to={sdrEditorHref(instance, sdr)} className="hover:text-sky-300 hover:underline decoration-slate-500 underline-offset-2" title="Edit this device's settings">
-            {sdrTitle(sdr)}
-          </GuardedLink>
+    <section className="rounded-lg border border-slate-700 bg-slate-900/60 p-3 lg:px-4" aria-label={`${instance} ${title}`}>
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h3 className="min-w-0 font-medium text-slate-100">
+          <button
+            type="button"
+            onClick={() => setOpen((o) => !o)}
+            aria-expanded={open}
+            aria-controls={detailsId}
+            className="flex min-w-0 items-baseline gap-2 text-left hover:text-sky-300"
+          >
+            <span aria-hidden="true" className={`text-[10px] text-slate-500 transition-transform ${open ? "rotate-90" : ""}`}>
+              ▶
+            </span>
+            <span className="min-w-0 break-words">{title}</span>
+          </button>
         </h3>
         <span className="text-xs text-slate-400">
-          <GuardedLink to={instanceEditorHref(instance)} className="hover:text-sky-300 hover:underline decoration-slate-500 underline-offset-2" title="Edit this instance">
+          <GuardedLink to={instanceEditorHref(instance)} className="hover:text-sky-300 hover:underline decoration-slate-500 underline-offset-2" title="Open this instance">
             {instance}
           </GuardedLink>
           {sdr.mode === "scan" ? " · scan" : ""}
         </span>
-        {stateBad && (
-          <span className="rounded border border-red-500/40 px-1.5 text-[11px] font-medium uppercase tracking-wide text-red-300">{sdr.state}</span>
-        )}
         {issues && <IssueBadge issues={issues} />}
-        {live && (
-          <span className="ml-auto text-xs text-slate-400">
-            {openCount > 0 ? `${openCount} of ${sdr.channels.length} active` : `${sdr.channels.length} channel${sdr.channels.length === 1 ? "" : "s"}`}
+        {open ? (
+          <GuardedLink to={sdrEditorHref(instance, sdr)} className="ml-auto text-xs text-sky-400 hover:text-sky-300">
+            Edit device
+          </GuardedLink>
+        ) : (
+          <span className="ml-auto flex flex-wrap gap-x-4 text-xs tabular-nums text-slate-400">
+            <span>{formatMHz(sdr.centerFreqHz, 3)}</span>
+            {sdr.headroomDb !== null && <span>Headroom {formatDb(sdr.headroomDb)}</span>}
           </span>
         )}
       </header>
-      {notLive && <p className="-mt-1 mb-3 text-xs text-amber-300">Not live: {notLive} Showing configured values.</p>}
+      {problems.length > 0 && (
+        <ul className="mt-1.5 space-y-0.5 pl-4 text-xs">
+          {problems.map((p) => (
+            <li key={p.text} className={p.level === "critical" ? "text-red-300" : "text-amber-300"}>
+              {p.text}
+              {p.fromLog && (
+                <>
+                  {" "}
+                  <GuardedLink to="/errors" className="text-sky-400 hover:text-sky-300">
+                    Show errors
+                  </GuardedLink>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div id={detailsId}>{open && <SdrDetails instance={instance} sdr={sdr} live={live} history={history} notLive={notLive} />}</div>
+    </section>
+  );
+}
+
+/** Everything about one SDR: its settings, readings with their trends and advice, and its channels. */
+function SdrDetails({ instance, sdr, live, history, notLive }: Omit<SdrCardProps, "issues">) {
+  const [showChannels, setShowChannels] = useState(false);
+  const series = (pick: (p: HistoryPoint) => number | null) => history.map((p) => ({ ts: p.ts, value: pick(p) }));
+
+  return (
+    <div className="mt-3">
+      {notLive && <p className="mb-3 text-xs text-amber-300">No live data. {notLive} The values are from the config.</p>}
 
       <dl className="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-xs">
-        <Setting label="Center" tooltip={HARDWARE_TOOLTIPS.centerSpan} value={formatMHz(sdr.centerFreqHz)} />
-        <Setting label="Span" tooltip={HARDWARE_TOOLTIPS.centerSpan} value={formatSpan(sdr.sampleRateHz)} />
-        {sdr.tunerBandwidthHz !== null && <Setting label="Filter" tooltip={HARDWARE_TOOLTIPS.centerSpan} value={formatSpan(sdr.tunerBandwidthHz)} />}
+        <Setting label="Center frequency" tooltip={HARDWARE_TOOLTIPS.centerSpan} value={formatMHz(sdr.centerFreqHz)} />
+        <Setting label="Window" tooltip={HARDWARE_TOOLTIPS.centerSpan} value={formatSpan(sdr.sampleRateHz)} />
+        {sdr.tunerBandwidthHz !== null && <Setting label="Tuner bandwidth" tooltip={HARDWARE_TOOLTIPS.centerSpan} value={formatSpan(sdr.tunerBandwidthHz)} />}
         <Setting label="Gain" tooltip={HARDWARE_TOOLTIPS.gain} value={gainText(sdr)} />
         {sdr.correction !== null && (
           <Setting label="Correction" tooltip={HARDWARE_TOOLTIPS.freqError} value={`${sdr.correction} ${sdr.correctionUnit}`} />
@@ -220,7 +279,7 @@ function SdrCardImpl({ instance, sdr, live, history, issues, notLive }: SdrCardP
           label="Headroom"
           tooltip={HARDWARE_TOOLTIPS.headroom}
           value={formatDb(sdr.headroomDb)}
-          sub={sdr.peakDbfs !== null ? `peak ${formatDb(sdr.peakDbfs, "dBFS")}` : undefined}
+          sub={sdr.peakDbfs !== null ? `Peak ${formatDb(sdr.peakDbfs, "dBFS")}` : undefined}
           advice={live ? gainAdvice(sdr, history) : null}
         >
           <HeadroomMeter peakDbfs={sdr.peakDbfs} headroomDb={sdr.headroomDb} />
@@ -237,7 +296,7 @@ function SdrCardImpl({ instance, sdr, live, history, issues, notLive }: SdrCardP
             sdr.freqErrorSamples > 0
               ? `${sdr.freqErrorSamples} channel${sdr.freqErrorSamples === 1 ? "" : "s"}`
               : live
-                ? "waiting for a transmission"
+                ? "No transmission yet"
                 : undefined
           }
           advice={correctionAdvice(sdr)}
@@ -246,7 +305,7 @@ function SdrCardImpl({ instance, sdr, live, history, issues, notLive }: SdrCardP
         </Tile>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-1">
           <Tile
-            label="Dropped samples"
+            label="Buffer overflows"
             tooltip={HARDWARE_TOOLTIPS.dropped}
             value={formatCount(sdr.bufferOverflows)}
             sub={formatRate(sdr.overflowsPerSec) || undefined}
@@ -273,7 +332,7 @@ function SdrCardImpl({ instance, sdr, live, history, issues, notLive }: SdrCardP
           <ChannelTable channels={sdr.channels} scan={sdr.mode === "scan"} />
         </div>
       )}
-    </section>
+    </div>
   );
 }
 

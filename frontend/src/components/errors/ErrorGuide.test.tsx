@@ -13,7 +13,7 @@ describe("ErrorGuide", () => {
     render(<ErrorGuide counts={new Map()} jump={null} />);
     expect(screen.queryByText(icecast.title)).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /Common errors and how to fix them/ }));
+    await user.click(screen.getByRole("button", { name: /How to correct common errors/ }));
     const entry = screen.getByRole("button", { name: new RegExp(icecast.title) });
     expect(entry).toHaveAttribute("aria-expanded", "false");
     await user.click(entry);
@@ -24,9 +24,9 @@ describe("ErrorGuide", () => {
     localStorage.clear();
     const user = userEvent.setup();
     render(<ErrorGuide counts={new Map([["icecast", 3]])} jump={null} />);
-    expect(screen.getByText("1 kind in the loaded log")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Common errors and how to fix them/ }));
-    expect(screen.getByText("3 in log")).toBeInTheDocument();
+    expect(screen.getByText("1 type in the list")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /How to correct common errors/ }));
+    expect(screen.getByText("3 in the list")).toBeInTheDocument();
   });
 
   it("opens itself and the entry on a jump", async () => {

@@ -55,7 +55,7 @@ fn global_split_times_follow_the_fork_constraint() {
         assert_eq!(flagged.is_empty(), ok, "{globals:?}: {got:?}");
         if let Some(i) = flagged.first() {
             assert_eq!(i.path, "$");
-            assert!(i.message.contains("need split_min_file_time >= 1.0"));
+            assert!(i.message.contains("split_min_file_time must be 1 or more"));
         }
     }
 }
@@ -162,7 +162,7 @@ fn global_split_tx_drop_must_be_below_max_file_time() {
         assert_eq!(flagged.is_empty(), ok, "{globals:?}: {got:?}");
         if let Some(i) = flagged.first() {
             assert_eq!((i.path.as_str(), i.severity), ("$", Severity::Error));
-            assert!(i.message.contains("need 0 (disabled) <= split_tx_drop_shorter_than < split_max_file_time"));
+            assert!(i.message.contains("must be 0 or more, and less than split_max_file_time"));
         }
     }
 }
@@ -199,12 +199,12 @@ fn invalid_global_split_tx_drop_is_reported_once() {
 fn split_tx_drop_without_split_on_transmission_or_on_a_mixer() {
     let got = issues("", &file("split_tx_drop_shorter_than = 2.0;"), "");
     assert_eq!(codes(&got), [("split-settings-ignored-without-split-on-transmission", OUT0, Severity::Warning)]);
-    assert!(got[0].message.contains("split_tx_drop_shorter_than"));
+    assert!(got[0].message.contains("Shortest recording to keep"));
 
     let mixers = format!(r#"mixers: {{ m: {{ outputs: ({}); }}; }};"#, file("split_tx_drop_shorter_than = 2.0;"));
     let got = issues("", r#"{ type = "mixer"; name = "m"; }"#, &mixers);
     assert_eq!(codes(&got), [("mixer-output-split-settings-not-allowed", "$.mixers[0].outputs[0]", Severity::Error)]);
-    assert_eq!(got[0].message, "split_tx_drop_shorter_than is not allowed for mixers");
+    assert_eq!(got[0].message, "A mixer output cannot have a value for Shortest recording to keep.");
 }
 
 // --- auto_ppm (fork v6.6.0) ---
@@ -243,7 +243,7 @@ fn auto_ppm_is_rtlsdr_only_even_when_off() {
                 [("auto-ppm-driver-unsupported", "$.devices[0].auto_ppm", Severity::Error)],
                 "{ty} auto_ppm = {value}"
             );
-            assert!(got[0].message.contains(&format!("not supported by the {ty} driver")));
+            assert!(got[0].message.contains(&format!("A device of type {ty} cannot have automatic correction.")));
         }
     }
 }
@@ -251,11 +251,11 @@ fn auto_ppm_is_rtlsdr_only_even_when_off() {
 #[test]
 fn auto_ppm_params_follow_the_fork_ranges() {
     let cases = [
-        ("auto_ppm_interval = 4;", "auto_ppm_interval", "auto_ppm_interval must be between 5 and 86400"),
-        ("auto_ppm_interval = 86401;", "auto_ppm_interval", "auto_ppm_interval must be between 5 and 86400"),
-        ("auto_ppm_max_ppm = 0;", "auto_ppm_max_ppm", "auto_ppm_max_ppm must be between 1 and 100"),
-        ("auto_ppm_max_ppm = 101;", "auto_ppm_max_ppm", "auto_ppm_max_ppm must be between 1 and 100"),
-        ("auto_ppm_max_step = 0;", "auto_ppm_max_step", "auto_ppm_max_step must be between 1 and 100"),
+        ("auto_ppm_interval = 4;", "auto_ppm_interval", "Correction interval must be from 5 to 86400."),
+        ("auto_ppm_interval = 86401;", "auto_ppm_interval", "Correction interval must be from 5 to 86400."),
+        ("auto_ppm_max_ppm = 0;", "auto_ppm_max_ppm", "Maximum correction must be from 1 to 100."),
+        ("auto_ppm_max_ppm = 101;", "auto_ppm_max_ppm", "Maximum correction must be from 1 to 100."),
+        ("auto_ppm_max_step = 0;", "auto_ppm_max_step", "Maximum step must be from 1 to 100."),
     ];
     for (extra, key, message) in cases {
         let got = device_issues(&format!("{RTL} auto_ppm = true; {extra}"));
@@ -275,7 +275,7 @@ fn auto_ppm_params_follow_the_fork_ranges() {
 fn auto_ppm_correction_must_start_within_max_ppm() {
     let got = device_issues(&format!("{RTL} auto_ppm = false; correction = 120;"));
     assert_eq!(codes(&got), [("auto-ppm-correction-outside-limit", "$.devices[0].correction", Severity::Error)]);
-    assert_eq!(got[0].message, "correction 120 is outside auto_ppm_max_ppm (+/-100)");
+    assert_eq!(got[0].message, "Correction is 120 ppm. This is more than the maximum correction of 100 ppm.");
 
     let got = device_issues(&format!("{RTL} auto_ppm = true; auto_ppm_max_ppm = 20; correction = -21;"));
     assert_eq!(codes(&got), [("auto-ppm-correction-outside-limit", "$.devices[0].correction", Severity::Error)]);
@@ -325,10 +325,10 @@ fn auto_ppm_voting_params_follow_the_fork_ranges() {
         assert!(got.is_empty(), "{ok}: {got:?}");
     }
     for (bad, key, message) in [
-        ("auto_ppm_min_voters = 0;", "auto_ppm_min_voters", "auto_ppm_min_voters must be between 1 and 32"),
-        ("auto_ppm_min_voters = 33;", "auto_ppm_min_voters", "auto_ppm_min_voters must be between 1 and 32"),
-        ("auto_ppm_deadband_hz = -1;", "auto_ppm_deadband_hz", "auto_ppm_deadband_hz must be between 0 and 1000"),
-        ("auto_ppm_deadband_hz = 1001;", "auto_ppm_deadband_hz", "auto_ppm_deadband_hz must be between 0 and 1000"),
+        ("auto_ppm_min_voters = 0;", "auto_ppm_min_voters", "Minimum channels in agreement must be from 1 to 32."),
+        ("auto_ppm_min_voters = 33;", "auto_ppm_min_voters", "Minimum channels in agreement must be from 1 to 32."),
+        ("auto_ppm_deadband_hz = -1;", "auto_ppm_deadband_hz", "Error to ignore must be from 0 to 1000."),
+        ("auto_ppm_deadband_hz = 1001;", "auto_ppm_deadband_hz", "Error to ignore must be from 0 to 1000."),
     ] {
         let got = voters_issues(bad);
         assert_eq!(
@@ -359,7 +359,7 @@ fn auto_ppm_min_voters_must_fit_the_channels_and_reserve() {
         codes(&got),
         [("auto-ppm-min-voters-over-capacity", "$.devices[0].auto_ppm_min_voters", Severity::Error)]
     );
-    assert_eq!(got[0].message, "auto_ppm_min_voters (3) is more than the device's 2 channel(s)");
+    assert_eq!(got[0].message, "Minimum channels in agreement is 3, but the number of channels in this device is 2.");
     // Reserved slots count.
     assert!(voters_issues("auto_ppm_min_voters = 3; reserve_channels = 1;").is_empty());
     // The fork doesn't parse a disabled device at all.
@@ -381,7 +381,7 @@ devices: ({{ type = "rtlsdr"; serial = "1"; gain = 29; mode = "scan"; auto_ppm =
     };
     let got = scan("auto_ppm_min_voters = 2;");
     assert_eq!(codes(&got), [("auto-ppm-min-voters-scan", "$.devices[0].auto_ppm_min_voters", Severity::Error)]);
-    assert_eq!(got[0].message, "auto_ppm_min_voters must be 1 in scan mode");
+    assert_eq!(got[0].message, "Minimum channels in agreement must be 1 in scan mode.");
     assert!(scan("auto_ppm_min_voters = 1;").is_empty());
     assert!(scan("auto_ppm_min_voters = 2; disable = true;").is_empty());
 }
@@ -402,7 +402,7 @@ fn rtlsdr_buffer_size_follows_the_fork_rule() {
     for bad in ["buffer_size = 0;", "buffer_size = -512;", "buffer_size = 1000;", "buffer_size = 16777728;"] {
         let got = device_issues(&format!("{RTL} {bad}"));
         assert_eq!(codes(&got), [("device-buffer-size-invalid", "$.devices[0]", Severity::Error)], "{bad}");
-        assert!(got[0].message.ends_with("must be a positive multiple of 512, at most 16777216"), "{}", got[0].message);
+        assert!(got[0].message.ends_with("It must be a multiple of 512, from 512 to 16777216."), "{}", got[0].message);
     }
     // The fork reads it as an int.
     let got = device_issues(&format!("{RTL} buffer_size = 1024.5;"));

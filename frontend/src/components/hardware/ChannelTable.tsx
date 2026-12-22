@@ -17,7 +17,7 @@ function ChannelName({ c, scan }: { c: ChannelHealth; scan: boolean }) {
   return (
     <>
       {c.label ?? <span className="text-slate-500">#{c.channel}</span>}
-      {!c.enabled && <span className="ml-1.5 text-[10px] uppercase tracking-wide text-slate-500">disabled</span>}
+      {!c.enabled && <span className="ml-1.5 text-[10px] uppercase tracking-wide text-slate-500">off</span>}
       {scan && c.active && <span className="ml-1.5 text-[10px] uppercase tracking-wide text-sky-300">tuned</span>}
     </>
   );
@@ -61,7 +61,7 @@ function ChannelList({ channels, scan }: { channels: ChannelHealth[]; scan: bool
 /** Per-frequency readings for one SDR. Scan channels list every frequency, with the tuned one marked. */
 export function ChannelTable({ channels, scan }: { channels: ChannelHealth[]; scan: boolean }) {
   const narrow = useNarrow();
-  if (channels.length === 0) return <p className="text-xs text-slate-500">No channels.</p>;
+  if (channels.length === 0) return <p className="text-xs text-slate-500">There are no channels.</p>;
   if (narrow) return <ChannelList channels={channels} scan={scan} />;
   return (
     <div className="overflow-x-auto">
