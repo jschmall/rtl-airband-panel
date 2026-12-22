@@ -1,6 +1,8 @@
 import { memo, useCallback, useMemo, useRef } from "react";
 import type { MultichannelChannel, Output } from "../types/config.js";
-import { BoolField, Field } from "./Field.js";
+import { Advanced } from "./Advanced.js";
+import { StateSelect } from "./StateSelect.js";
+import { Field } from "./Field.js";
 import { Collapsible } from "./Collapsible.js";
 import { OutputEditor } from "./OutputEditor.js";
 import { OffBadge, RowActions } from "./RowActions.js";
@@ -13,6 +15,8 @@ import { useCompact } from "../lib/use-media.js";
 import { cloneWithNewUiKeys, uiKeyOf } from "../lib/keys.js";
 import { pathStartsWith } from "../lib/validation-path.js";
 import type { ChannelTarget } from "../lib/channel-targets.js";
+
+const ADVANCED_CHANNEL = ["afc", "notch", "notch_q", "highpass", "lowpass", "tau"] as const;
 
 interface ChannelEditorProps {
   channel: MultichannelChannel;
@@ -93,7 +97,7 @@ export const ChannelEditor = memo(function ChannelEditor({
   const openSignal = jumpTarget && pathStartsWith(jumpTarget.path, pathPrefix) ? jumpTarget.nonce : undefined;
   const compact = useCompact();
   const channelName = `Channel ${(channel.freq / 1e6).toFixed(4)} MHz`;
-  const channelTitle = `${channelName}${channel.label ? ` — ${channel.label}` : ""}`;
+  const channelTitle = `${channelName}${channel.label ? `: ${channel.label}` : ""}`;
   return (
     <Collapsible
       openSignal={openSignal}
@@ -105,7 +109,7 @@ export const ChannelEditor = memo(function ChannelEditor({
         compact ? (
           <span className="block">
             {channelName}
-            <OffBadge disable={channel.disable} enabled={channel.enabled} />
+            <OffBadge item={channel} />
             {channel.label && <span className="block text-sm font-normal text-slate-400">{channel.label}</span>}
           </span>
         ) : (
@@ -121,23 +125,17 @@ export const ChannelEditor = memo(function ChannelEditor({
         )
       }
       headerActions={
-        <RowActions label={channelName}>
-          <BoolField label="Disable" tooltip={CHANNEL_TOOLTIPS.disable} checked={channel.disable} onChange={(v) => emitChange({ ...channel, disable: v })} />
-          <BoolField
-            label="Enabled"
-            tooltip={CHANNEL_TOOLTIPS.enabled}
-            checked={channel.enabled ?? true}
-            onChange={(v) => emitChange({ ...channel, enabled: v })}
-            requires="control_socket"
-            defaultValue
-          />
+        <RowActions
+          label={channelName}
+          inline={<StateSelect item={channel} onChange={emitChange} label={channelName} tooltip={CHANNEL_TOOLTIPS.state} standby />}
+        >
           <button type="button" onClick={() => onDuplicate(channelKey)} className={addButtonClass}>
             Duplicate channel
           </button>
           <button
             type="button"
             onClick={() => {
-              if (window.confirm(`Remove channel ${(channel.freq / 1e6).toFixed(4)} MHz? This also deletes all of its outputs.`)) onRemove(channelKey);
+              if (window.confirm(`Remove the channel ${(channel.freq / 1e6).toFixed(4)} MHz? This also removes its outputs.`)) onRemove(channelKey);
             }}
             className={removeButtonClass}
           >
@@ -155,82 +153,70 @@ export const ChannelEditor = memo(function ChannelEditor({
             onChange={(e) => emitChange({ ...channel, freq: Number(e.target.value) })}
           />
         </Field>
-        <Field label="Modulation (blank = default: am)" tooltip={CHANNEL_TOOLTIPS.modulation}>
+        <Field label="Modulation" tooltip={CHANNEL_TOOLTIPS.modulation}>
           <select
             className={inputClass}
             value={channel.modulation ?? ""}
             onChange={(e) => emitChange({ ...channel, modulation: e.target.value || undefined })}
           >
-            <option value="">(default)</option>
+            <option value="">Default (am)</option>
             <option value="nfm">nfm</option>
             <option value="am">am</option>
           </select>
         </Field>
-        <Field label="AFC (blank = default: 0)" tooltip={CHANNEL_TOOLTIPS.afc}>
+        <Field label="Bandwidth (Hz)" tooltip={CHANNEL_TOOLTIPS.bandwidth}>
           <input
             type="number"
             className={inputClass}
-            value={channel.afc ?? ""}
-            onChange={(e) => emitChange({ ...channel, afc: numberOrUndefined(e.target.value) })}
-          />
-        </Field>
-        <Field label="Bandwidth (Hz, optional)" tooltip={CHANNEL_TOOLTIPS.bandwidth}>
-          <input
-            type="number"
-            className={inputClass}
+            placeholder="Default"
             value={channel.bandwidth ?? ""}
             onChange={(e) => emitChange({ ...channel, bandwidth: numberOrUndefined(e.target.value) })}
           />
         </Field>
-        <Field label="Ampfactor (optional)" tooltip={CHANNEL_TOOLTIPS.ampfactor}>
+        <Field label="Ampfactor" tooltip={CHANNEL_TOOLTIPS.ampfactor}>
           <input
             type="number"
             step="0.1"
             min="0"
             className={inputClass}
+            placeholder="Default: 1.0"
             value={channel.ampfactor ?? ""}
             onChange={(e) => emitChange({ ...channel, ampfactor: numberOrUndefined(e.target.value) })}
           />
         </Field>
-        <Field label="CTCSS Hz (optional)" tooltip={CHANNEL_TOOLTIPS.ctcss}>
+        <Field label="CTCSS (Hz)" tooltip={CHANNEL_TOOLTIPS.ctcss}>
           <input
             type="number"
             step="0.1"
             className={inputClass}
+            placeholder="None"
             value={channel.ctcss ?? ""}
             onChange={(e) => emitChange({ ...channel, ctcss: numberOrUndefined(e.target.value) })}
           />
         </Field>
-        <Field label="Notch Hz (optional)" tooltip={CHANNEL_TOOLTIPS.notch}>
+        <Field label="Squelch SNR (dB)" tooltip={CHANNEL_TOOLTIPS.squelchSnrThreshold}>
           <input
             type="number"
             step="0.1"
             className={inputClass}
-            value={channel.notch ?? ""}
-            onChange={(e) => emitChange({ ...channel, notch: numberOrUndefined(e.target.value) })}
-          />
-        </Field>
-        <Field label="Squelch SNR threshold (optional)" tooltip={CHANNEL_TOOLTIPS.squelchSnrThreshold}>
-          <input
-            type="number"
-            step="0.1"
-            className={inputClass}
+            placeholder="Automatic"
             value={channel.squelch_snr_threshold ?? ""}
             onChange={(e) => emitChange({ ...channel, squelch_snr_threshold: numberOrUndefined(e.target.value) })}
           />
         </Field>
-        <Field label="Squelch threshold, dBFS (optional)" tooltip={CHANNEL_TOOLTIPS.squelchThreshold}>
+        <Field label="Squelch level (dBFS)" tooltip={CHANNEL_TOOLTIPS.squelchThreshold}>
           <input
             type="number"
             max="0"
             className={inputClass}
+            placeholder="Automatic"
             value={channel.squelch_threshold ?? ""}
             onChange={(e) => emitChange({ ...channel, squelch_threshold: numberOrUndefined(e.target.value) })}
           />
         </Field>
         {/* Full width and first on a compact screen: the one free-text field here. */}
         <div className="order-first col-span-full flex flex-col lg:order-none lg:col-span-1">
-          <Field label="Label (optional)" tooltip={CHANNEL_TOOLTIPS.label}>
+          <Field label="Label" tooltip={CHANNEL_TOOLTIPS.label}>
             <input
               className={inputClass}
               value={channel.label ?? ""}
@@ -238,40 +224,67 @@ export const ChannelEditor = memo(function ChannelEditor({
             />
           </Field>
         </div>
-        <Field label="Notch Q (optional, default 10.0)" tooltip={CHANNEL_TOOLTIPS.notchQ}>
-          <input
-            type="number"
-            step="0.1"
-            min="0.1"
-            className={inputClass}
-            value={channel.notch_q ?? ""}
-            onChange={(e) => emitChange({ ...channel, notch_q: numberOrUndefined(e.target.value) })}
-          />
-        </Field>
-        <Field label="Highpass (optional, default 100; 0 disables)" tooltip={CHANNEL_TOOLTIPS.highpass}>
-          <input
-            type="number"
-            className={inputClass}
-            value={channel.highpass ?? ""}
-            onChange={(e) => emitChange({ ...channel, highpass: numberOrUndefined(e.target.value) })}
-          />
-        </Field>
-        <Field label="Lowpass (optional, default 2500; 0 disables)" tooltip={CHANNEL_TOOLTIPS.lowpass}>
-          <input
-            type="number"
-            className={inputClass}
-            value={channel.lowpass ?? ""}
-            onChange={(e) => emitChange({ ...channel, lowpass: numberOrUndefined(e.target.value) })}
-          />
-        </Field>
-        <Field label="Tau, µs (optional)" tooltip={CHANNEL_TOOLTIPS.tauChannel}>
-          <input
-            type="number"
-            className={inputClass}
-            value={channel.tau ?? ""}
-            onChange={(e) => emitChange({ ...channel, tau: numberOrUndefined(e.target.value) })}
-          />
-        </Field>
+        <Advanced of={channel} keys={ADVANCED_CHANNEL} pathPrefix={pathPrefix} jumpTarget={jumpTarget}>
+          <div className={responsiveGrid4}>
+            <Field label="AFC" tooltip={CHANNEL_TOOLTIPS.afc}>
+              <input
+                type="number"
+                className={inputClass}
+                placeholder="Default: 0"
+                value={channel.afc ?? ""}
+                onChange={(e) => emitChange({ ...channel, afc: numberOrUndefined(e.target.value) })}
+              />
+            </Field>
+            <Field label="Notch filter (Hz)" tooltip={CHANNEL_TOOLTIPS.notch}>
+              <input
+                type="number"
+                step="0.1"
+                className={inputClass}
+                placeholder="None"
+                value={channel.notch ?? ""}
+                onChange={(e) => emitChange({ ...channel, notch: numberOrUndefined(e.target.value) })}
+              />
+            </Field>
+            <Field label="Notch filter Q" tooltip={CHANNEL_TOOLTIPS.notchQ}>
+              <input
+                type="number"
+                step="0.1"
+                min="0.1"
+                className={inputClass}
+                placeholder="Default: 10.0"
+                value={channel.notch_q ?? ""}
+                onChange={(e) => emitChange({ ...channel, notch_q: numberOrUndefined(e.target.value) })}
+              />
+            </Field>
+            <Field label="High-pass filter (Hz)" tooltip={CHANNEL_TOOLTIPS.highpass}>
+              <input
+                type="number"
+                className={inputClass}
+                placeholder="Default: 100"
+                value={channel.highpass ?? ""}
+                onChange={(e) => emitChange({ ...channel, highpass: numberOrUndefined(e.target.value) })}
+              />
+            </Field>
+            <Field label="Low-pass filter (Hz)" tooltip={CHANNEL_TOOLTIPS.lowpass}>
+              <input
+                type="number"
+                className={inputClass}
+                placeholder="Default: 2500"
+                value={channel.lowpass ?? ""}
+                onChange={(e) => emitChange({ ...channel, lowpass: numberOrUndefined(e.target.value) })}
+              />
+            </Field>
+            <Field label="Tau (µs)" tooltip={CHANNEL_TOOLTIPS.tauChannel}>
+              <input
+                type="number"
+                className={inputClass}
+                placeholder="Device setting"
+                value={channel.tau ?? ""}
+                onChange={(e) => emitChange({ ...channel, tau: numberOrUndefined(e.target.value) })}
+              />
+            </Field>
+          </div>
+        </Advanced>
       </div>
 
       <div className="space-y-2">

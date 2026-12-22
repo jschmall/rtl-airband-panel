@@ -1,6 +1,8 @@
 import { memo, useCallback, useRef } from "react";
 import type { Mixer, MixerRemoteInput, Output } from "../types/config.js";
-import { BoolField, Field, NeedsFork } from "./Field.js";
+import { Advanced } from "./Advanced.js";
+import { StateSelect } from "./StateSelect.js";
+import { Field, NeedsFork } from "./Field.js";
 import { useForkFeature } from "../state/AirbandBuildContext.js";
 import { Collapsible } from "./Collapsible.js";
 import { OutputEditor } from "./OutputEditor.js";
@@ -13,6 +15,8 @@ import { MIXER_TOOLTIPS } from "../lib/config-descriptions.js";
 import { cloneWithNewUiKeys, uiKeyOf } from "../lib/keys.js";
 import { pathStartsWith } from "../lib/validation-path.js";
 import type { ChannelTarget } from "../lib/channel-targets.js";
+
+const ADVANCED_MIXER = ["highpass", "lowpass", "reserve_inputs"] as const;
 
 interface MixerEditorProps {
   /** Remembers whether this section is open under this key; see Collapsible. */
@@ -88,28 +92,22 @@ export const MixerEditor = memo(function MixerEditor({
       titleClassName="text-lg font-semibold text-slate-100"
       title={
         <>
-          Mixer — {mixer.name || "(unnamed)"}
-          <OffBadge disable={mixer.disable} enabled={mixer.enabled} />
+          Mixer: {mixer.name || "(no name)"}
+          <OffBadge item={mixer} />
         </>
       }
       headerActions={
-        <RowActions label={`mixer ${mixer.name || "(unnamed)"}`}>
-          <BoolField label="Disable" tooltip={MIXER_TOOLTIPS.disable} checked={mixer.disable} onChange={(v) => emitChange({ ...mixer, disable: v })} />
-          <BoolField
-            label="Enabled"
-            tooltip={MIXER_TOOLTIPS.enabled}
-            checked={mixer.enabled ?? true}
-            onChange={(v) => emitChange({ ...mixer, enabled: v })}
-            requires="control_socket"
-            defaultValue
-          />
+        <RowActions
+          label={`mixer ${mixer.name || "(no name)"}`}
+          inline={<StateSelect item={mixer} onChange={emitChange} label={`mixer ${mixer.name || "(no name)"}`} tooltip={MIXER_TOOLTIPS.state} standby />}
+        >
           <button type="button" onClick={() => onDuplicate(mixerKey)} className={addButtonClass}>
             Duplicate mixer
           </button>
           <button
             type="button"
             onClick={() => {
-              if (window.confirm(`Remove mixer '${mixer.name || "(unnamed)"}'? This also deletes all of its outputs.`)) onRemove(mixerKey);
+              if (window.confirm(`Remove the mixer '${mixer.name || "(no name)"}'? This also removes its outputs.`)) onRemove(mixerKey);
             }}
             className={removeButtonClass}
           >
@@ -119,40 +117,47 @@ export const MixerEditor = memo(function MixerEditor({
       }
     >
       <div className={responsiveGrid3}>
-        <Field label="Name (referenced by channel outputs of type 'mixer')" tooltip={MIXER_TOOLTIPS.name}>
+        <Field label="Name" tooltip={MIXER_TOOLTIPS.name}>
           <input className={inputClass} value={mixer.name} onChange={(e) => emitChange({ ...mixer, name: e.target.value })} />
         </Field>
-        <Field label="Highpass (optional; 0 disables)" tooltip={MIXER_TOOLTIPS.highpass}>
-          <input
-            type="number"
-            className={inputClass}
-            value={mixer.highpass ?? ""}
-            onChange={(e) => emitChange({ ...mixer, highpass: numberOrUndefined(e.target.value) })}
-          />
-        </Field>
-        <Field label="Lowpass (optional; 0 disables)" tooltip={MIXER_TOOLTIPS.lowpass}>
-          <input
-            type="number"
-            className={inputClass}
-            value={mixer.lowpass ?? ""}
-            onChange={(e) => emitChange({ ...mixer, lowpass: numberOrUndefined(e.target.value) })}
-          />
-        </Field>
-        <Field
-          label="Reserve inputs (optional, default 0)"
-          tooltip={MIXER_TOOLTIPS.reserveInputs}
-          requires="reserve"
-          hasValue={mixer.reserve_inputs !== undefined}
-        >
-          <input
-            type="number"
-            min="0"
-            step="1"
-            className={inputClass}
-            value={mixer.reserve_inputs ?? ""}
-            onChange={(e) => emitChange({ ...mixer, reserve_inputs: numberOrUndefined(e.target.value) })}
-          />
-        </Field>
+        <Advanced of={mixer} keys={ADVANCED_MIXER} pathPrefix={pathPrefix} jumpTarget={jumpTarget}>
+          <div className={responsiveGrid3}>
+            <Field label="High-pass filter (Hz)" tooltip={MIXER_TOOLTIPS.highpass}>
+              <input
+                type="number"
+                className={inputClass}
+                placeholder="Default: 100"
+                value={mixer.highpass ?? ""}
+                onChange={(e) => emitChange({ ...mixer, highpass: numberOrUndefined(e.target.value) })}
+              />
+            </Field>
+            <Field label="Low-pass filter (Hz)" tooltip={MIXER_TOOLTIPS.lowpass}>
+              <input
+                type="number"
+                className={inputClass}
+                placeholder="Default: 2500"
+                value={mixer.lowpass ?? ""}
+                onChange={(e) => emitChange({ ...mixer, lowpass: numberOrUndefined(e.target.value) })}
+              />
+            </Field>
+            <Field
+              label="Reserve inputs"
+              tooltip={MIXER_TOOLTIPS.reserveInputs}
+              requires="reserve"
+              hasValue={mixer.reserve_inputs !== undefined}
+            >
+              <input
+                type="number"
+                min="0"
+                step="1"
+                className={inputClass}
+                placeholder="Default: 0"
+                value={mixer.reserve_inputs ?? ""}
+                onChange={(e) => emitChange({ ...mixer, reserve_inputs: numberOrUndefined(e.target.value) })}
+              />
+            </Field>
+          </div>
+        </Advanced>
       </div>
 
       <div className="space-y-2">
@@ -187,7 +192,7 @@ export const MixerEditor = memo(function MixerEditor({
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between">
           <h5 className="text-sm font-medium text-slate-400" title={MIXER_TOOLTIPS.remoteInputsSection}>
-            Remote inputs (cross-instance, fork-only)
+            Inputs from other instances
             {!remoteInputsOk && <NeedsFork />}
           </h5>
           <button
@@ -196,7 +201,7 @@ export const MixerEditor = memo(function MixerEditor({
             className={`${addButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
             onClick={() => emitChange({ ...mixer, remote_inputs: appendItem(mixer.remote_inputs ?? [], defaultMixerRemoteInput()) })}
           >
-            + Add remote input
+            + Add input
           </button>
         </div>
         {(mixer.remote_inputs ?? []).map((input, i) => (
@@ -224,7 +229,7 @@ function MixerRemoteInputFields({
   return (
     <div className={`${nestedCardClass} space-y-2 bg-slate-800`}>
       <div className={responsiveGrid2}>
-        <Field label="Listen path" tooltip={MIXER_TOOLTIPS.remoteInputListenPath}>
+        <Field label="Socket path" tooltip={MIXER_TOOLTIPS.remoteInputListenPath}>
           <input className={inputClass} value={input.listen_path} onChange={(e) => onChange({ ...input, listen_path: e.target.value })} />
         </Field>
         <Field label="Stream ID" tooltip={MIXER_TOOLTIPS.remoteInputStreamId}>
@@ -237,32 +242,34 @@ function MixerRemoteInputFields({
             onChange={(e) => onChange({ ...input, stream_id: e.target.value === "" ? 0 : Number(e.target.value) })}
           />
         </Field>
-        <Field label="Ampfactor (optional, default 1.0)" tooltip={MIXER_TOOLTIPS.remoteInputAmpfactor}>
+        <Field label="Ampfactor" tooltip={MIXER_TOOLTIPS.remoteInputAmpfactor}>
           <input
             type="number"
             step="0.1"
             className={inputClass}
+            placeholder="Default: 1.0"
             value={input.ampfactor ?? ""}
             onChange={(e) => onChange({ ...input, ampfactor: numberOrUndefined(e.target.value) })}
           />
         </Field>
-        <Field label="Balance (optional, -1.0 to 1.0, default 0.0)" tooltip={MIXER_TOOLTIPS.remoteInputBalance}>
+        <Field label="Balance" tooltip={MIXER_TOOLTIPS.remoteInputBalance}>
           <input
             type="number"
             step="0.1"
             min="-1"
             max="1"
             className={inputClass}
+            placeholder="Default: 0.0"
             value={input.balance ?? ""}
             onChange={(e) => onChange({ ...input, balance: numberOrUndefined(e.target.value) })}
           />
         </Field>
-        <Field label="Label (optional)" tooltip={MIXER_TOOLTIPS.remoteInputLabel}>
+        <Field label="Label" tooltip={MIXER_TOOLTIPS.remoteInputLabel}>
           <input className={inputClass} value={input.label ?? ""} onChange={(e) => onChange({ ...input, label: e.target.value || undefined })} />
         </Field>
       </div>
       <button type="button" onClick={onRemove} className={removeButtonClass}>
-        Remove remote input
+        Remove input
       </button>
     </div>
   );

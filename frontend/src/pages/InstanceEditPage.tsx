@@ -90,7 +90,7 @@ export function InstanceEditPage() {
     if (Number.isInteger(correction) && device.correction !== correction) {
       setConfig({ ...config, devices: config.devices.map((d, i) => (i === index ? { ...d, correction } : d)) });
       setPrefillMessage(
-        `Correction for device ${index} set to ${correction} ppm (was ${device.correction ?? 0}) from the Hardware page. Not saved yet: review the change, then Save or Apply live.`
+        `The correction of device ${index} is now ${correction} ppm. The value before was ${device.correction ?? 0} ppm. This change is not saved. Examine it, then save or apply it.`
       );
     }
   }, [config, name, deviceParam, correctionParam]);
@@ -128,11 +128,11 @@ export function InstanceEditPage() {
       })
       .catch((err: unknown) => {
         if (err instanceof ApiError && err.status === 404) {
-          setLoadError({ kind: "not-found", message: `Instance '${name}' wasn't found -- it may have been deleted or renamed.` });
+          setLoadError({ kind: "not-found", message: `There is no instance with the name '${name}'.` });
         } else if (err instanceof ApiError) {
           setLoadError({ kind: "other", message: err.message });
         } else {
-          setLoadError({ kind: "other", message: "Couldn't reach the server. Check your connection and try again." });
+          setLoadError({ kind: "other", message: "The panel server does not respond. Make sure that you have a connection, then try again." });
         }
       });
   }, [name]);
@@ -239,7 +239,7 @@ export function InstanceEditPage() {
 
   async function handleSave(restart: boolean) {
     if (!name || !config || pendingAction) return;
-    if (restart && !window.confirm(`Restart '${name}'? This applies the saved changes but interrupts live audio for a few seconds while it restarts.`)) {
+    if (restart && !window.confirm(`Save the config and restart '${name}'? The audio stops for a few seconds.`)) {
       return;
     }
     setPendingAction(restart ? "restart" : "save");
@@ -259,8 +259,8 @@ export function InstanceEditPage() {
       setSavedConfig(config);
       setSavedMessage(
         restart
-          ? `Saved and restarted ${name}.service (${result.status.activeState}).`
-          : `Saved ${name}.conf. Changes will take effect after a restart.`
+          ? `The config is saved. ${name} restarted (${result.status.activeState}).`
+          : "The config is saved. The changes have no effect until you restart the instance."
       );
       await refreshInstanceList();
       loadAirband(); // a (re)started process can answer the control-socket check now
@@ -278,7 +278,7 @@ export function InstanceEditPage() {
             severity: "error",
             code: "conflict",
             path: "$",
-            message: `${err.message}. Your unsaved edits are still here below — reload the page to see the latest version, then re-apply them before saving.`,
+            message: `${err.message}. Your changes are still on this page, but they are not saved. Make a note of them, load the page again, then make the changes again.`,
           },
         ]);
       } else {
@@ -287,7 +287,7 @@ export function InstanceEditPage() {
             severity: "error",
             code: "request-failed",
             path: "$",
-            message: err instanceof ApiError ? err.message : "Save failed",
+            message: err instanceof ApiError ? err.message : "The panel could not save the config.",
           },
         ]);
       }
@@ -304,7 +304,7 @@ export function InstanceEditPage() {
     if (!name || !config || pendingAction) return;
     if (
       !window.confirm(
-        `Apply changes to '${name}' live? This saves the config and asks the running process to pick up whatever it can without restarting (retune, sample rate, gain, tuner bandwidth, correction, channel/mixer on/off, and adding, editing, or removing channels within a device's reserved headroom). Some changes (device/mixer count, driver type, etc.) always require a restart regardless.`
+        `Save the config and apply it to '${name}' without a restart? If a change needs a restart, the panel tells you.`
       )
     ) {
       return;
@@ -333,7 +333,7 @@ export function InstanceEditPage() {
             severity: "error",
             code: "conflict",
             path: "$",
-            message: `${err.message}. Your unsaved edits are still here below — reload the page to see the latest version, then re-apply them before saving.`,
+            message: `${err.message}. Your changes are still on this page, but they are not saved. Make a note of them, load the page again, then make the changes again.`,
           },
         ]);
       } else {
@@ -342,7 +342,7 @@ export function InstanceEditPage() {
             severity: "error",
             code: "request-failed",
             path: "$",
-            message: err instanceof ApiError ? err.message : "Apply live failed",
+            message: err instanceof ApiError ? err.message : "The panel could not apply the changes.",
           },
         ]);
       }
@@ -372,7 +372,7 @@ export function InstanceEditPage() {
           severity: "error",
           code: "request-failed",
           path: "$",
-          message: err instanceof ApiError ? err.message : "Check failed",
+          message: err instanceof ApiError ? err.message : "The panel could not check the config.",
         },
       ]);
     } finally {
@@ -387,8 +387,7 @@ export function InstanceEditPage() {
   // confirm-before-interrupting-audio treatment.
   async function handleToggleJsonLogging(next: boolean) {
     if (!name || jsonLoggingPending) return;
-    const verb = next ? "Enable" : "Disable";
-    if (!window.confirm(`${verb} JSON logging for '${name}'? This restarts the instance, interrupting live audio for a few seconds.`)) {
+    if (!window.confirm(`Turn ${next ? "on" : "off"} JSON logs for '${name}'? The instance restarts, and the audio stops for a few seconds.`)) {
       return;
     }
     setJsonLoggingPending(true);
@@ -398,7 +397,7 @@ export function InstanceEditPage() {
       loadAirband(); // the unit was rewritten: it may run another binary now
       pollBriefly();
     } catch (err) {
-      window.alert(err instanceof ApiError ? err.message : "Failed to update JSON logging");
+      window.alert(err instanceof ApiError ? err.message : "The panel could not change the JSON log setting.");
     } finally {
       setJsonLoggingPending(false);
     }
@@ -411,7 +410,7 @@ export function InstanceEditPage() {
   async function handleUpdateServiceAccount(serviceUser: string, serviceGroup: string) {
     if (!name || serviceAccountPending) return;
     if (
-      !window.confirm(`Update the service account for '${name}'? This restarts the instance, interrupting live audio for a few seconds.`)
+      !window.confirm(`Change the service account for '${name}'? The instance restarts, and the audio stops for a few seconds.`)
     ) {
       return;
     }
@@ -422,7 +421,7 @@ export function InstanceEditPage() {
       loadAirband(); // the unit was rewritten: it may run another binary now
       pollBriefly();
     } catch (err) {
-      window.alert(err instanceof ApiError ? err.message : "Failed to update service account");
+      window.alert(err instanceof ApiError ? err.message : "The panel could not change the service account.");
     } finally {
       setServiceAccountPending(false);
     }
@@ -435,11 +434,11 @@ export function InstanceEditPage() {
         <div className="flex gap-3 text-sm">
           {loadError.kind === "other" && (
             <button type="button" onClick={loadConfig} className="text-sky-400 hover:text-sky-300">
-              Retry
+              Try again
             </button>
           )}
           <GuardedLink to="/" className="text-sky-400 hover:text-sky-300">
-            Back to instances
+            Go to the overview
           </GuardedLink>
         </div>
       </div>
@@ -451,20 +450,19 @@ export function InstanceEditPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 max-w-full">
-          <h1 className="break-words text-xl font-semibold lg:truncate text-slate-50">{name}</h1>
+          <h1 className="break-words text-xl font-semibold lg:truncate text-slate-50" title={summary?.unit}>{name}</h1>
           {summary && (
             <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-400">
               <HealthStatus state={summary.status.activeState} subState={summary.status.subState} />
-              {summary.status.activeState === "active" && <span>up {formatUptime(summary.status.activeEnterTimestamp)}</span>}
-              <span className="min-w-0 break-words font-mono text-xs text-slate-500">{summary.unit}</span>
+              {summary.status.activeState === "active" && <span>Up {formatUptime(summary.status.activeEnterTimestamp)}</span>}
               {airband && <span className="text-xs text-slate-500">{buildLabel(airband)}</span>}
               {summary.pendingRestart && (
                 <span className="rounded border border-amber-500/40 bg-amber-500/10 px-1.5 text-[11px] font-medium uppercase tracking-wide text-amber-300">
-                  Saved config not running yet
+                  Restart necessary
                 </span>
               )}
               <GuardedLink to="/stats" state={{ instanceName: name }} className="text-sky-400 hover:text-sky-300">
-                Statistics →
+                Statistics
               </GuardedLink>
             </p>
           )}
@@ -495,26 +493,24 @@ export function InstanceEditPage() {
           jumpTarget={jumpTarget}
           onRevealSecret={revealSecret}
           persistPrefix={name && `instance:${name}`}
-          before={
+          after={
             name && (
+              <>
               <InstanceServiceAccount
                 name={name}
-                serviceUser={instances?.find((i) => i.name === name)?.serviceUser}
-                serviceGroup={instances?.find((i) => i.name === name)?.serviceGroup}
-                controlSocketPathSet={savedConfig?.control_socket_path !== undefined}
+                serviceUser={summary?.serviceUser}
+                serviceGroup={summary?.serviceGroup}
+                controlSocketPathSet={summary !== undefined && savedConfig?.control_socket_path !== undefined}
                 pending={serviceAccountPending}
                 onSave={(user, group) => void handleUpdateServiceAccount(user, group)}
               />
-            )
-          }
-          after={
-            name && (
               <InstanceLogs
                 name={name}
-                jsonLogging={instances?.find((i) => i.name === name)?.jsonLogging ?? false}
+                jsonLogging={summary?.jsonLogging ?? false}
                 jsonLoggingPending={jsonLoggingPending}
                 onToggleJsonLogging={(next) => void handleToggleJsonLogging(next)}
               />
+              </>
             )
           }
         />
@@ -528,7 +524,7 @@ export function InstanceEditPage() {
             title={liveErrors[0]!.message}
             className="flex-shrink-0 text-sm text-red-300 underline decoration-dotted hover:text-red-200"
           >
-            {liveErrors.length} error{liveErrors.length === 1 ? "" : "s"} to fix before saving
+            {liveErrors.length} error{liveErrors.length === 1 ? "" : "s"} to correct
           </button>
         )}
         {plan && <ChangePreview plan={plan} />}
@@ -590,7 +586,7 @@ function LiveApplyBanner({ name, outcome }: { name: string | undefined; outcome:
     if (outcome.skippedRequiresRestart.length === 0) {
       return (
         <div className="rounded border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-300">
-          Applied live to {name}.service — nothing left pending.
+          All the changes are active in {name}.
         </div>
       );
     }
@@ -598,12 +594,12 @@ function LiveApplyBanner({ name, outcome }: { name: string | undefined; outcome:
     return (
       <div className="rounded border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-300">
         <p>
-          Applied {outcome.applied.length} change{outcome.applied.length === 1 ? "" : "s"} live to {name}.service.
+          {outcome.applied.length} change{outcome.applied.length === 1 ? " is" : "s are"} active in {name}.
         </p>
         {needsRestart.length > 0 && (
           <>
             <p className="mt-2">
-              {needsRestart.length} still need{needsRestart.length === 1 ? "s" : ""} a restart:
+              {needsRestart.length} change{needsRestart.length === 1 ? " needs" : "s need"} a restart:
             </p>
             <ul className="mt-1 list-inside list-disc">
               {needsRestart.map((item) => (
@@ -615,7 +611,7 @@ function LiveApplyBanner({ name, outcome }: { name: string | undefined; outcome:
         {retryable.length > 0 && (
           <>
             <p className="mt-2">
-              {retryable.length} didn't take — no restart needed, click "Apply live" again to retry:
+              {retryable.length} change{retryable.length === 1 ? " is" : "s are"} not active. To try again, select "Apply live":
             </p>
             <ul className="mt-1 list-inside list-disc">
               {retryable.map((item) => (
@@ -626,7 +622,7 @@ function LiveApplyBanner({ name, outcome }: { name: string | undefined; outcome:
         )}
         {outcome.applied.length > 0 && (
           <>
-            <p className="mt-2 text-amber-300/70">Applied:</p>
+            <p className="mt-2 text-amber-300/70">Active changes:</p>
             <ul className="mt-1 list-inside list-disc text-amber-300/70">
               {outcome.applied.map((item) => (
                 <li key={item}>{item}</li>
@@ -641,8 +637,7 @@ function LiveApplyBanner({ name, outcome }: { name: string | undefined; outcome:
   if (outcome.reason === "stock-rtl-airband") {
     return (
       <div className="rounded border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-300">
-        Saved {name}.conf. Changes will take effect after a restart — this instance runs a stock rtl_airband, which has no control socket to apply them
-        live.
+        The config is saved. Restart the instance to make the changes active. This rtl_airband version cannot apply changes live.
       </div>
     );
   }
@@ -650,7 +645,7 @@ function LiveApplyBanner({ name, outcome }: { name: string | undefined; outcome:
   if (outcome.reason === "no-control-socket") {
     return (
       <div className="rounded border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-300">
-        Saved {name}.conf. Changes will take effect after a restart — this instance has no control_socket_path set, so nothing could be applied live.
+        The config is saved. Restart the instance to make the changes active. To apply changes live, set a control socket.
       </div>
     );
   }
@@ -658,14 +653,14 @@ function LiveApplyBanner({ name, outcome }: { name: string | undefined; outcome:
   if (outcome.reason === "cooldown") {
     return (
       <div className="rounded border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-300">
-        Applied too recently — wait a moment and try again. The config was still saved to disk.
+        The config is saved, but the changes are not active. Wait a few seconds, then try again.
       </div>
     );
   }
 
   return (
     <div className="rounded border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300">
-      Couldn't apply live{outcome.detail ? ` (${outcome.detail})` : ""}. The config was saved to disk — use "Save and restart" or restart manually to apply it.
+      The config is saved, but the panel could not apply the changes{outcome.detail ? ` (${outcome.detail})` : ""}. Restart the instance to make them active.
     </div>
   );
 }

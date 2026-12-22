@@ -16,8 +16,8 @@ const STATE_LABEL: Record<ConnState, string> = {
   closed: "",
   connecting: "Connecting…",
   live: "● Live",
-  reconnecting: "Reconnecting…",
-  error: "Connection failed",
+  reconnecting: "Connecting again…",
+  error: "No connection",
 };
 
 /** The fork's -j single-line JSON log record shape (crates/airband-supervisor/src/unit_file.rs, json_logging option). */
@@ -115,13 +115,13 @@ export function InstanceLogs({ name, jsonLogging, jsonLoggingPending, onToggleJs
       }
     >
       <BoolField
-        label={jsonLoggingPending ? "JSON logging (restarting…)" : "JSON logging"}
+        label={jsonLoggingPending ? "JSON logs (the instance restarts…)" : "JSON logs"}
         tooltip={INSTANCE_OPTIONS_TOOLTIPS.jsonLogging}
         requires="json_log"
         checked={jsonLogging}
         onChange={onToggleJsonLogging}
       />
-      {lines.length === 0 && state === "live" && <p className="text-sm text-slate-400">No log entries.</p>}
+      {lines.length === 0 && state === "live" && <p className="text-sm text-slate-400">There are no log lines.</p>}
       <pre
         ref={preRef}
         onScroll={handleScroll}

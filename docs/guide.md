@@ -49,17 +49,33 @@ service of the same name, `<name>.service`. Pick any names you like.
   back to automatic. The width is remembered in that browser. Type in the
   *Find an instance* box to find one by name, channel label, frequency or
   modulation.
-- **+** adds an instance (config file and service). Rename, restart
-  and delete are at the top of each instance's page.
+- **+** adds an instance (config file and service). **Restart**
+  is at the top of each instance's page, with rename and delete behind the
+  **⋯** button.
 
 ## Editing and saving
 
 ![Instance editor](./screenshots/instance-editor.png)
 
-An instance's page has five sections: **Service account**, **Instance
-settings**, **Devices**, **Mixers** and **Logs**. Each one collapses, and
+An instance's page has five sections: **Devices**, **Mixers**, **Instance
+settings**, **Service account** and **Logs**. Each one collapses, and
 each device and mixer inside them does too. The page remembers which are
 open separately for every instance, in your browser.
+
+The settings that most people use are in view. The others are under
+**Advanced**, which shows how many of them have a value. An empty field
+shows its default. Point at a label to see what the setting does.
+
+Each device, channel, output and mixer has a state:
+
+- **On**: it operates.
+- **Off**: rtl_airband ignores it, but its settings stay in the config
+  (`disable = true`).
+- **Standby** (channels and mixers): it's loaded but off, so you can turn
+  it on later [without a restart](#applying-changes-without-a-restart)
+  (`enabled = false`). This needs the fork.
+
+The **⋯** button beside the state has Duplicate, Copy to channel and Remove.
 
 Change what you need, then use the bar at the bottom of the page:
 
@@ -72,8 +88,8 @@ Change what you need, then use the bar at the bottom of the page:
   for a few seconds.
 - **Check config** runs the full check without saving.
 
-As you edit, the bar says which of these your change needs: "Can be
-applied live", "Needs a restart", or "already running". **Details** lists
+As you edit, the bar says if your change needs a restart, or if you can
+apply it without one. **Details** lists
 exactly what changes, and which channels would briefly drop out.
 
 **Mistakes are caught as you type.** Errors appear at the top of the page
@@ -105,7 +121,7 @@ one.
 This needs the [fork](../README.md#which-rtlsdr-airband-do-i-need). To turn
 it on for an instance:
 
-1. Set **Control socket path** in the instance's settings to a path unique
+1. Set **Control socket** in the instance's settings to a path unique
    to that instance, for example `/run/rtl-airband/<name>.sock`, and
    restart it once.
 2. Make the instance run as the same user as the panel: set **Service
@@ -122,8 +138,8 @@ it on for an instance:
 - gain and tuner bandwidth on RTL-SDR and SoapySDR devices
 - frequency correction (PPM) on RTL-SDR dongles
 - turning automatic PPM correction on or off, once the device has been
-  restarted with it set (on, or **Off, ready to turn on live**)
-- switching channels and mixers on or off (the **Enabled** checkbox)
+  restarted with it set to **On** or **Standby**
+- switching channels and mixers on or off (the states **On** and **Standby**)
 - adding, editing and removing channels, as long as the device has spare
   capacity: set **Reserve channels** on the device (and **Reserve inputs**
   on any mixer those channels feed), then restart once. Editing a channel
@@ -259,9 +275,8 @@ On a phone or a small tablet the layout changes:
   strip on the left when the phone is on its side. The instances, and the
   theme switch, are behind the **☰** button.
 - In the editor, devices, channels and outputs open as full-width sections.
-  Their actions (Disable, Enabled, Duplicate, Copy to channel, Remove) are
-  behind the **⋯** button at the end of each row; a row that's switched off
-  says so beside its name.
+  Their state is in the **⋯** menu at the end of each row, with the other
+  actions. A row that isn't on says so beside its name.
 - Hardware channel readings and Statistics device counters are lists instead of
   tables on an upright phone.
 

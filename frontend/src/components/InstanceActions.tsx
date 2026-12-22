@@ -2,12 +2,13 @@ import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/client.js";
 import { useInstanceList } from "../state/InstanceListContext.js";
+import { RowActions } from "./RowActions.js";
 import { inputClass } from "./styles.js";
 
 const actionClass =
   "rounded border border-slate-700 px-3 py-2 text-sm lg:py-1.5 text-slate-200 hover:border-slate-500 hover:bg-slate-800 disabled:opacity-50";
 
-/** Restart / rename / delete for one instance (shown in its page header). */
+/** Restart for one instance, with rename and delete in a menu (shown in its page header). */
 export function InstanceActions({ name }: { name: string }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -23,14 +24,14 @@ export function InstanceActions({ name }: { name: string }) {
     try {
       await fn();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : `${kind} failed`);
+      setError(err instanceof ApiError ? err.message : `The panel could not ${kind} the instance.`);
     } finally {
       setBusy(null);
     }
   }
 
   function restart() {
-    if (!window.confirm(`Restart '${name}'? This interrupts live audio for a few seconds.`)) return;
+    if (!window.confirm(`Restart '${name}'? The audio stops for a few seconds.`)) return;
     void run("restart", async () => {
       await api.restartInstance(name);
       await refresh();
@@ -44,7 +45,7 @@ export function InstanceActions({ name }: { name: string }) {
       setRenaming(false);
       return;
     }
-    if (!window.confirm(`Rename '${name}' to '${target}'? This restarts the instance under its new name, interrupting live audio for a few seconds.`)) {
+    if (!window.confirm(`Change the name of '${name}' to '${target}'? The instance restarts, and the audio stops for a few seconds.`)) {
       return;
     }
     void run("rename", async () => {
@@ -56,7 +57,7 @@ export function InstanceActions({ name }: { name: string }) {
   }
 
   function remove() {
-    if (!window.confirm(`Delete instance '${name}'? This stops and removes its systemd unit and config file.`)) return;
+    if (!window.confirm(`Delete the instance '${name}'? This stops the audio and deletes its service and its config file.`)) return;
     void run("delete", async () => {
       await api.deleteInstance(name);
       navigate("/");
@@ -65,7 +66,7 @@ export function InstanceActions({ name }: { name: string }) {
   }
 
   return (
-    <div className="flex flex-col items-start gap-1 lg:items-end">
+    <div className="flex w-full flex-col gap-1 sm:w-auto sm:items-end">
       {renaming ? (
         <div className="flex flex-wrap items-center gap-2">
           <input
@@ -88,29 +89,27 @@ export function InstanceActions({ name }: { name: string }) {
           </button>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center justify-between gap-2">
           <button type="button" disabled={busy !== null} onClick={restart} className={actionClass}>
             {busy === "restart" ? "Restarting…" : "Restart"}
           </button>
-          <button
-            type="button"
-            disabled={busy !== null}
-            onClick={() => {
-              setRenameValue(name);
-              setRenaming(true);
-            }}
-            className={actionClass}
-          >
-            Rename
-          </button>
-          <button
-            type="button"
-            disabled={busy !== null}
-            onClick={remove}
-            className="rounded border border-red-500/40 px-3 py-2 text-sm text-red-300 hover:bg-red-500/10 lg:py-1.5 disabled:opacity-50"
-          >
-            {busy === "delete" ? "Deleting…" : "Delete"}
-          </button>
+          {/* RowActions returns focus to its button on a press; the rename box takes it after that. */}
+          <RowActions label={name}>
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={() => {
+                setRenameValue(name);
+                setRenaming(true);
+              }}
+              className="text-sm text-slate-200 hover:text-slate-50 disabled:opacity-50"
+            >
+              Rename…
+            </button>
+            <button type="button" disabled={busy !== null} onClick={remove} className="text-sm text-red-300 hover:text-red-200 disabled:opacity-50">
+              {busy === "delete" ? "Deleting…" : "Delete…"}
+            </button>
+          </RowActions>
         </div>
       )}
       {error && <p className="text-xs text-red-300">{error}</p>}

@@ -1,21 +1,24 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { rowState, type Switches } from "../lib/row-state.js";
 import { useCompact } from "../lib/use-media.js";
 
 /**
- * A row's actions (Disable, Duplicate, Remove…): inline beside its title on a
- * wide screen, behind a ⋯ button on a compact one, where they'd otherwise
- * squeeze the title or run off the edge. Pressing a button in the menu closes
- * it; ticking a checkbox doesn't.
+ * A row's actions (Duplicate, Remove…) behind a ⋯ button. `inline` holds the
+ * control that's used most (the row's state): beside the button on a wide
+ * screen, and first in the menu on a compact one, where it would squeeze the
+ * title. Pressing a button in the menu closes it; changing the state doesn't.
  */
 export function RowActions({
   label,
+  inline,
   children,
   triggerRef,
 }: {
   /** What the actions are for, e.g. "Channel 151.1600 MHz". */
   label: string;
+  inline?: ReactNode;
   children: ReactNode;
-  /** The ⋯ button, for returning focus to it. Null while the actions are inline. */
+  /** The ⋯ button, for returning focus to it. */
   triggerRef?: RefObject<HTMLButtonElement>;
 }) {
   const compact = useCompact();
@@ -43,15 +46,9 @@ export function RowActions({
     };
   }, [open, trigger]);
 
-  // Turning the device to a wide layout puts the actions back inline; don't reopen on the way back.
-  useEffect(() => {
-    if (!compact) setOpen(false);
-  }, [compact]);
-
-  if (!compact) return <div className="flex items-center gap-3">{children}</div>;
-
   return (
-    <div ref={rootRef} className="relative flex-shrink-0">
+    <div ref={rootRef} className="relative flex flex-shrink-0 items-center gap-2">
+      {!compact && inline}
       <button
         ref={trigger}
         type="button"
@@ -59,7 +56,7 @@ export function RowActions({
         aria-label={`Actions for ${label}`}
         aria-expanded={open}
         aria-controls={panelId}
-        className="flex h-10 w-10 items-center justify-center rounded text-xl leading-none text-slate-300 hover:bg-slate-600/40"
+        className="flex h-10 w-10 items-center justify-center rounded text-xl leading-none text-slate-300 hover:bg-slate-600/40 lg:h-7 lg:w-7"
       >
         ⋯
       </button>
@@ -73,8 +70,9 @@ export function RowActions({
             setOpen(false);
             trigger.current?.focus();
           }}
-          className="absolute right-0 top-full z-20 flex min-w-[11rem] flex-col rounded-md border border-slate-600 bg-slate-900 px-3 py-1 shadow-xl [&>*]:min-h-[2.75rem] [&>*]:whitespace-nowrap [&>*]:text-left"
+          className="absolute right-0 top-full z-20 flex min-w-[11rem] flex-col rounded-md border border-slate-600 bg-slate-900 px-3 py-1 shadow-xl [&>*]:min-h-[2.75rem] [&>*]:whitespace-nowrap [&>*]:text-left lg:[&>*]:min-h-[2rem]"
         >
+          {compact && inline}
           {children}
         </div>
       )}
@@ -82,15 +80,16 @@ export function RowActions({
   );
 }
 
-/** Says in a compact row's title what its ⋯ menu hides: that it's switched off. */
-export function OffBadge({ disable, enabled = true }: { disable?: boolean; enabled?: boolean }) {
+/** Says in a compact row's title what its ⋯ menu hides: that it isn't on. */
+export function OffBadge({ item }: { item: Switches }) {
   const compact = useCompact();
-  if (!compact || (!disable && enabled)) return null;
+  const state = rowState(item);
+  if (!compact || state === "on") return null;
   return (
     <>
       {/* A plain space, not a margin, so a badge that wraps starts at the left edge. */}{" "}
       <span className="inline-block rounded border border-amber-500/40 bg-amber-500/10 px-1.5 align-middle text-[10px] font-medium uppercase tracking-wide text-amber-300">
-        {disable ? "disabled" : "not enabled"}
+        {state}
       </span>
     </>
   );

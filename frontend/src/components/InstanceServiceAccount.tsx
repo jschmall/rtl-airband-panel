@@ -39,7 +39,8 @@ export function InstanceServiceAccount({ name, serviceUser, serviceGroup, contro
 
   return (
     <Collapsible
-      defaultOpen
+      openSignal={showWarning ? 1 : undefined}
+      scrollOnSignal={false}
       persistKey={`instance:${name}:service-account`}
       className={`${sectionCardClass} bg-slate-900`}
       titleClassName="text-lg font-semibold text-slate-100"
@@ -47,16 +48,14 @@ export function InstanceServiceAccount({ name, serviceUser, serviceGroup, contro
     >
       {showWarning && (
         <p className="rounded border border-amber-500/40 bg-amber-500/10 p-2 text-sm text-amber-300">
-          This instance's config sets Control socket path, but no service account is set below. The control socket only accepts
-          connections from the exact user the daemon runs as — with User=/Group= unset, the unit runs as root, and Apply live
-          will fail with a permission error.
+          This instance has a control socket but no service account. The panel cannot apply changes live until you set the account that runs the panel.
         </p>
       )}
       <div className={responsiveGrid2}>
-        <Field label="Service user (optional)" tooltip={INSTANCE_OPTIONS_TOOLTIPS.serviceUser}>
+        <Field label="Service user" tooltip={INSTANCE_OPTIONS_TOOLTIPS.serviceUser}>
           <input className={inputClass} value={draftUser} onChange={(e) => setDraftUser(e.target.value)} />
         </Field>
-        <Field label="Service group (optional)" tooltip={INSTANCE_OPTIONS_TOOLTIPS.serviceGroup}>
+        <Field label="Service group" tooltip={INSTANCE_OPTIONS_TOOLTIPS.serviceGroup}>
           <input className={inputClass} value={draftGroup} onChange={(e) => setDraftGroup(e.target.value)} />
         </Field>
       </div>

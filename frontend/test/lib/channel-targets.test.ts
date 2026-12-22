@@ -36,21 +36,21 @@ describe("buildChannelTargets", () => {
     const targets = buildChannelTargets([makeMultichannelDevice()]);
     expect(targets).toEqual([
       { deviceIndex: 0, channelIndex: 0, label: "100.1000 MHz (Device 0)" },
-      { deviceIndex: 0, channelIndex: 1, label: "100.2000 MHz — Tower (Device 0)" },
+      { deviceIndex: 0, channelIndex: 1, label: "100.2000 MHz: Tower (Device 0)" },
     ]);
   });
 
   it("returns exactly one target for a scan-mode device, at channelIndex 0", () => {
     const targets = buildChannelTargets([makeScanDevice()]);
-    expect(targets).toEqual([{ deviceIndex: 0, channelIndex: 0, label: "Scan channel (Device 0 — rtlsdr)" }]);
+    expect(targets).toEqual([{ deviceIndex: 0, channelIndex: 0, label: "Scan channel (Device 0: rtlsdr)" }]);
   });
 
   it("scopes device indices correctly across a mix of multichannel and scan devices", () => {
     const targets = buildChannelTargets([makeScanDevice(), makeMultichannelDevice()]);
     expect(targets).toEqual([
-      { deviceIndex: 0, channelIndex: 0, label: "Scan channel (Device 0 — rtlsdr)" },
+      { deviceIndex: 0, channelIndex: 0, label: "Scan channel (Device 0: rtlsdr)" },
       { deviceIndex: 1, channelIndex: 0, label: "100.1000 MHz (Device 1)" },
-      { deviceIndex: 1, channelIndex: 1, label: "100.2000 MHz — Tower (Device 1)" },
+      { deviceIndex: 1, channelIndex: 1, label: "100.2000 MHz: Tower (Device 1)" },
     ]);
   });
 

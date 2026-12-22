@@ -23,7 +23,7 @@ export function ValidationBanner({ errors, warnings, config, onJumpTo, onDismiss
     <div className="space-y-2">
       {errors && errors.length > 0 && (
         <div className="rounded border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300">
-          <p className="font-medium">Validation errors (save blocked):</p>
+          <p className="font-medium">Correct these errors before you save:</p>
           <ul className="mt-1 list-disc pl-5">
             {errors.map((issue, i) => (
               <IssueRow key={i} issue={issue} config={config} onJumpTo={onJumpTo} labelClassName="text-red-200" />
@@ -41,7 +41,7 @@ export function ValidationBanner({ errors, warnings, config, onJumpTo, onDismiss
                 onClick={onDismissWarnings}
                 className="shrink-0 text-xs text-amber-300 underline decoration-dotted hover:text-slate-50"
               >
-                Dismiss
+                Hide
               </button>
             )}
           </div>
@@ -89,7 +89,7 @@ function IssueRow({
             content={hint.summary}
             onClick={() => setOpen((o) => !o)}
             expanded={open}
-            label={open ? "Hide how to fix" : "How to fix"}
+            label={open ? "Hide the correction" : "How to correct this"}
             className={`inline-flex h-4 w-4 translate-y-[-1px] items-center justify-center rounded-full border border-current align-middle text-[10px] font-semibold leading-none opacity-70 hover:opacity-100 focus-visible:opacity-100 ${labelClassName}`}
           >
             ?
@@ -97,7 +97,7 @@ function IssueRow({
           {open && (
             <div className="mt-1 mb-2 rounded border border-slate-600/50 bg-slate-950/30 px-2 py-1.5 text-xs text-slate-300">
               <p>
-                <span className={`font-medium ${labelClassName}`}>How to fix: </span>
+                <span className={`font-medium ${labelClassName}`}>How to correct this: </span>
                 {hint.summary}
               </p>
               <p className="mt-1 text-slate-400">{hint.detail}</p>

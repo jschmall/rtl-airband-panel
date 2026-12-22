@@ -3,7 +3,7 @@ import { useForkFeature } from "../state/AirbandBuildContext.js";
 import { checkboxClass } from "./styles.js";
 import { Tooltip } from "./Tooltip.js";
 
-const NEEDS_FORK_TITLE = "This instance's rtl_airband isn't the jschmall fork (or lacks this feature), so it ignores this setting.";
+const NEEDS_FORK_TITLE = "The rtl_airband version of this instance does not have this function and ignores the setting.";
 
 /** Marks a field whose fork feature the instance's rtl_airband lacks. */
 export function NeedsFork() {
