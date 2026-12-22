@@ -4,9 +4,9 @@
 use std::collections::HashMap;
 
 use airband_config::domain::{Channel, Device, RtlAirbandConfig};
+use airband_config::labels::label;
 
 use crate::constants::*;
-use crate::labels::label;
 use crate::types::Issues;
 use crate::view::{ChannelView, is_scan_device, js};
 

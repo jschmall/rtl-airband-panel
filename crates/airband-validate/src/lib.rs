@@ -7,7 +7,6 @@
 mod checks;
 pub mod constants;
 pub mod hints;
-mod labels;
 mod types;
 mod view;
 

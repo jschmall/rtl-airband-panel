@@ -9,8 +9,8 @@
 //! aren't checked.
 
 use airband_config::domain::{Channel, NumberOrList, Output, RtlAirbandConfig};
+use airband_config::labels::label;
 
-use crate::labels::label;
 use crate::types::Issues;
 use crate::view::{for_each_output_list, js};
 

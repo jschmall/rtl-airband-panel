@@ -16,7 +16,7 @@ use super::AppState;
 struct Embedded;
 
 fn not_found() -> Response {
-    (StatusCode::NOT_FOUND, axum::Json(json!({ "error": "Not found" }))).into_response()
+    (StatusCode::NOT_FOUND, axum::Json(json!({ "error": "The panel does not have this address." }))).into_response()
 }
 
 async fn load(state: &AppState, path: &str) -> Option<Vec<u8>> {

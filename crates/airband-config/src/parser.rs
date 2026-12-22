@@ -38,7 +38,7 @@ impl<'a> Parser<'a> {
 
     fn expect_punct(&mut self, p: &str) -> Result<(), ConfigError> {
         if !self.is_punct(p) {
-            return Err(parse_error(&format!("Expected '{p}'"), self.peek()));
+            return Err(parse_error(&format!("'{p}' is necessary here"), self.peek()));
         }
         self.next();
         Ok(())
@@ -61,13 +61,13 @@ impl<'a> Parser<'a> {
     fn parse_setting(&mut self) -> Result<Setting, ConfigError> {
         let name_tok = self.peek();
         if name_tok.kind != TokenKind::Ident && name_tok.kind != TokenKind::Bool {
-            return Err(parse_error("Expected setting name", name_tok));
+            return Err(parse_error("The name of a setting is necessary here", name_tok));
         }
         let name = self.next().raw.to_string();
         let assign_op = match (self.peek().kind, self.peek().raw) {
             (TokenKind::Punct, "=") => AssignOp::Equals,
             (TokenKind::Punct, ":") => AssignOp::Colon,
-            _ => return Err(parse_error("Expected '=' or ':'", self.peek())),
+            _ => return Err(parse_error("'=' or ':' is necessary here", self.peek())),
         };
         self.next();
         let value = self.parse_value()?;
@@ -111,7 +111,7 @@ impl<'a> Parser<'a> {
                 self.next();
                 Ok(Value::Scalar(parse_number(t.raw)))
             }
-            _ => Err(parse_error("Expected a value", &t)),
+            _ => Err(parse_error("A value is necessary here", &t)),
         }
     }
 
@@ -212,12 +212,21 @@ mod tests {
 
     #[test]
     fn errors() {
-        assert_eq!(parse_config("a = ;").unwrap_err().to_string(), "Expected a value (line 1, col 5, near ';')");
+        assert_eq!(
+            parse_config("a = ;").unwrap_err().to_string(),
+            "A value is necessary here (line 1, col 5, near ';')"
+        );
         assert_eq!(
             parse_config("a = { b = 1;").unwrap_err().to_string(),
-            "Expected setting name (line 1, col 13, near '<eof>')"
+            "The name of a setting is necessary here (line 1, col 13, near '<eof>')"
         );
-        assert_eq!(parse_config("a 1;").unwrap_err().to_string(), "Expected '=' or ':' (line 1, col 3, near '1')");
-        assert_eq!(parse_config("a = (1 2);").unwrap_err().to_string(), "Expected ')' (line 1, col 8, near '2')");
+        assert_eq!(
+            parse_config("a 1;").unwrap_err().to_string(),
+            "'=' or ':' is necessary here (line 1, col 3, near '1')"
+        );
+        assert_eq!(
+            parse_config("a = (1 2);").unwrap_err().to_string(),
+            "')' is necessary here (line 1, col 8, near '2')"
+        );
     }
 }

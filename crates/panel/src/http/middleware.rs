@@ -82,7 +82,7 @@ pub async fn basic_auth(State(state): State<AppState>, req: Request, next: Next)
     if ok {
         return next.run(req).await;
     }
-    let mut res = error(StatusCode::UNAUTHORIZED, "Authentication required");
+    let mut res = error(StatusCode::UNAUTHORIZED, "A username and a password are necessary.");
     res.headers_mut().insert(
         header::WWW_AUTHENTICATE,
         HeaderValue::from_static("Basic realm=\"rtl-airband-panel\", charset=\"UTF-8\""),
@@ -112,14 +112,14 @@ pub async fn origin_guard(State(state): State<AppState>, req: Request, next: Nex
         if !is_loopback_name(name) && !state.allowed_hosts.iter().any(|h| h.eq_ignore_ascii_case(name)) {
             return error(
                 StatusCode::FORBIDDEN,
-                "Host not allowed (add it to RTL_PANEL_ALLOWED_HOSTS if this is your reverse proxy)",
+                "The panel does not accept this host name. If it is your reverse proxy, add it to RTL_PANEL_ALLOWED_HOSTS.",
             );
         }
     }
     let changes_state = !matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS);
     let is_upgrade = headers.get(header::UPGRADE).is_some();
     if (changes_state || is_upgrade) && !same_origin(headers, host) {
-        return error(StatusCode::FORBIDDEN, "Cross-origin request refused");
+        return error(StatusCode::FORBIDDEN, "The panel does not accept requests from a different site.");
     }
     next.run(req).await
 }
@@ -166,7 +166,7 @@ pub async fn rate_limit(State(state): State<AppState>, req: Request, next: Next)
             && (!mutating
                 || state.limiter.hit(ip, format!("{} {}", req.method(), route.unwrap_or_default()), MUTATING_MAX));
         if !allowed {
-            return error(StatusCode::TOO_MANY_REQUESTS, "Rate limit exceeded, retry in 1 minute");
+            return error(StatusCode::TOO_MANY_REQUESTS, "There are too many requests. Try again after 1 minute.");
         }
     }
     next.run(req).await

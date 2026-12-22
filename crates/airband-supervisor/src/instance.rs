@@ -8,7 +8,7 @@ pub const RESERVED_NAMES: [&str; 5] = ["export", "import", "restart-pending", "h
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 #[error(
-    "Invalid instance name '{0}': must match /^[A-Za-z0-9_-]{{1,64}}$/ and not be a reserved name (export, import, restart-pending, health, stats-summary)"
+    "The instance name '{0}' is not valid. Use 1 to 64 letters, numbers, '-' or '_'. Do not use these names: export, import, restart-pending, health, stats-summary."
 )]
 pub struct InvalidInstanceName(pub String);
 

@@ -290,7 +290,7 @@ pub fn clamp_log_lines(raw: Option<&str>) -> u32 {
 /// any) supplies secrets the client sent back as the redaction sentinel.
 pub fn decode_config(mut body: Value, existing: Option<&RtlAirbandConfig>) -> Result<RtlAirbandConfig, ApiError> {
     if !body.is_object() {
-        return Err(ApiError::BadRequest("Expected an object (at $)".into()));
+        return Err(ApiError::BadRequest("The request must contain a JSON object.".into()));
     }
     restore_secrets(&mut body, existing);
     serde_json::from_value(body).map_err(|e| ApiError::BadRequest(format!("{e} (at $)")))
@@ -612,7 +612,7 @@ impl InstanceService {
                 warnings,
                 status: self.status(&unit).await?,
                 version,
-                live_apply: not_attempted("cooldown", Some(format!("wait {wait}ms"))),
+                live_apply: not_attempted("cooldown", Some(format!("wait {wait} ms"))),
                 plan,
             });
         }
@@ -651,7 +651,7 @@ impl InstanceService {
             let build = self.airband_build(name).await?;
             if build.kind == AirbandKind::Stock || build.kind == AirbandKind::Fork && !build.has("json_log") {
                 return Err(ApiError::BadRequest(format!(
-                    "JSON logging needs the jschmall RTLSDR-Airband fork; {} doesn't accept -j and wouldn't start",
+                    "JSON logs need the jschmall RTLSDR-Airband fork. {} cannot start with this option.",
                     build.binary
                 )));
             }
@@ -713,7 +713,7 @@ impl InstanceService {
     /// Creates every instance in the bundle that doesn't exist yet; existing names are skipped.
     pub async fn import_all(&self, bundle: Value) -> Result<Vec<(String, ImportOutcome)>, ApiError> {
         let Some(instances) = bundle.get("instances").and_then(Value::as_object) else {
-            return Err(ApiError::BadRequest("Expected 'instances' to be an object (at $)".into()));
+            return Err(ApiError::BadRequest("'instances' must be a JSON object.".into()));
         };
         let mut results = Vec::new();
         for (name, config) in instances {

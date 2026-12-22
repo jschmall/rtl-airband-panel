@@ -248,7 +248,7 @@ impl ControlSocketClient {
                         ReloadDiffResult::ProtocolError { message: obj["error"].as_str().unwrap().to_string() }
                     }
                     _ => ReloadDiffResult::ProtocolError {
-                        message: format!("unrecognized response shape: {}", Value::Object(obj)),
+                        message: format!("rtl_airband sent an unknown reply: {}", Value::Object(obj)),
                     },
                 }
             }
@@ -268,7 +268,9 @@ impl ControlSocketClient {
                 }
                 _ => match serde_json::from_value::<StatusReport>(Value::Object(obj)) {
                     Ok(report) => StatusResult::Ok(report),
-                    Err(e) => StatusResult::ProtocolError { message: format!("unrecognized status reply: {e}") },
+                    Err(e) => {
+                        StatusResult::ProtocolError { message: format!("rtl_airband sent an unknown status: {e}") }
+                    }
                 },
             },
         }
@@ -284,7 +286,7 @@ impl ControlSocketClient {
                     CommandResult::ProtocolError { message: e.clone() }
                 }
                 _ => CommandResult::ProtocolError {
-                    message: format!("unrecognized response shape: {}", Value::Object(obj)),
+                    message: format!("rtl_airband sent an unknown reply: {}", Value::Object(obj)),
                 },
             },
         }
@@ -301,7 +303,7 @@ impl ControlSocketClient {
             let n =
                 BufReader::new(read).read_line(&mut line).await.map_err(|e| Exchange::Unreachable(io_reason(&e)))?;
             if n == 0 || !line.ends_with('\n') {
-                return Err(Exchange::Unreachable("connection closed before a response line arrived".into()));
+                return Err(Exchange::Unreachable("rtl_airband closed the connection before it sent a reply".into()));
             }
             Ok(line)
         };

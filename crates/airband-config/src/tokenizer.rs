@@ -110,7 +110,7 @@ pub fn tokenize(source: &str) -> Result<Vec<Token<'_>>, ConfigError> {
                 cur.advance(1);
             }
             if !closed {
-                return Err(Cursor::syntax_error("Unterminated block comment", start_line, start_col));
+                return Err(Cursor::syntax_error("This comment has no end", start_line, start_col));
             }
             continue;
         }
@@ -135,7 +135,7 @@ pub fn tokenize(source: &str) -> Result<Vec<Token<'_>>, ConfigError> {
         let next_is_num_start = cur.peek(1).is_some_and(|b| b.is_ascii_digit() || b == b'.');
         if c.is_ascii_digit() || ((c == b'-' || c == b'+') && next_is_num_start) {
             let Some(m) = NUMBER_RE.find(&source[start..]) else {
-                return Err(Cursor::syntax_error(format!("Invalid number literal near '{}'", c as char), line, col));
+                return Err(Cursor::syntax_error(format!("The number near '{}' is not valid", c as char), line, col));
             };
             cur.advance(m.end());
             tokens.push(Token { kind: TokenKind::Number, raw: &source[start..cur.i], value: None, line, col });
@@ -153,7 +153,7 @@ pub fn tokenize(source: &str) -> Result<Vec<Token<'_>>, ConfigError> {
         }
 
         let ch = source[start..].chars().next().expect("non-empty remainder");
-        return Err(Cursor::syntax_error(format!("Unexpected character '{ch}'"), line, col));
+        return Err(Cursor::syntax_error(format!("The character '{ch}' is not valid here"), line, col));
     }
 
     tokens.push(Token { kind: TokenKind::Eof, raw: "", value: None, line: cur.line, col: cur.col });
@@ -203,7 +203,7 @@ fn read_string(source: &str, start: usize, line: usize, col: usize) -> Result<(u
             if saw_one {
                 break;
             }
-            return Err(Cursor::syntax_error("Expected string literal", line, col));
+            return Err(Cursor::syntax_error("Text in quotation marks is necessary here", line, col));
         }
 
         i += 1; // opening quote
@@ -226,7 +226,7 @@ fn read_string(source: &str, start: usize, line: usize, col: usize) -> Result<(u
             }
         }
         let Some(close) = closed_at else {
-            return Err(Cursor::syntax_error("Unterminated string literal", line, col));
+            return Err(Cursor::syntax_error("This text has no closing quotation mark", line, col));
         };
         i = close + 1; // closing quote
         end = i;
@@ -298,10 +298,10 @@ mod tests {
     #[test]
     fn errors_report_position() {
         let err = tokenize("a = 1;\n  /* never closed").unwrap_err();
-        assert_eq!(err.to_string(), "Unterminated block comment (line 2, col 3)");
+        assert_eq!(err.to_string(), "This comment has no end (line 2, col 3)");
         let err = tokenize("a = \"open").unwrap_err();
-        assert_eq!(err.to_string(), "Unterminated string literal (line 1, col 5)");
+        assert_eq!(err.to_string(), "This text has no closing quotation mark (line 1, col 5)");
         let err = tokenize("a = @;").unwrap_err();
-        assert_eq!(err.to_string(), "Unexpected character '@' (line 1, col 5)");
+        assert_eq!(err.to_string(), "The character '@' is not valid here (line 1, col 5)");
     }
 }

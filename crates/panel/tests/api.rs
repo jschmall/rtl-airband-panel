@@ -165,14 +165,14 @@ async fn plan_endpoint_predicts_without_writing() {
     let (status, _, plan) = send(&h.router, json_req("POST", "/api/instances/alpha/plan", &edit)).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(plan["method"], "live");
-    assert_eq!(plan["live"], json!(["device[0]: gain -> 31"]));
+    assert_eq!(plan["live"], json!(["Device 1: Gain changes to 31 dB."]));
     assert_eq!(plan["baselineKnown"], false, "the panel never started this instance");
 
     let mut edit = config.clone();
     edit["localtime"] = json!(false);
     let (_, _, plan) = send(&h.router, json_req("POST", "/api/instances/alpha/plan", &edit)).await;
     assert_eq!(plan["method"], "restart");
-    assert_eq!(plan["restart"], json!(["localtime changed"]));
+    assert_eq!(plan["restart"], json!(["Use local time changed."]));
 
     let (_, headers, _) = send(&h.router, get("/api/instances/alpha")).await;
     assert_eq!(headers.get(header::ETAG).unwrap(), &etag, "nothing written");
@@ -205,7 +205,7 @@ async fn live_apply_clears_pending_only_when_nothing_needs_a_restart() {
     let (_, _, result) = send(&h.router, json_req("POST", "/api/instances/alpha/apply-live", &edit2)).await;
     assert_eq!(result["liveApply"]["attempted"], true);
     assert_eq!(result["liveApply"]["skippedRequiresRestart"], json!([]));
-    assert_eq!(result["plan"]["restart"], json!(["localtime changed"]));
+    assert_eq!(result["plan"]["restart"], json!(["Use local time changed."]));
     let (_, _, list) = send(&h.router, get("/api/instances")).await;
     assert_eq!(list[0]["pendingRestart"], true);
 
@@ -406,7 +406,7 @@ async fn first_save_records_the_replaced_file_as_running() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(saved["plan"]["method"], "live", "{saved}");
     let (_, _, plan) = send(&h.router, json_req("POST", "/api/instances/alpha/plan", &edit)).await;
-    assert_eq!(plan["live"], json!(["device[0]: gain -> 31"]));
+    assert_eq!(plan["live"], json!(["Device 1: Gain changes to 31 dB."]));
     assert_eq!(plan["baselineKnown"], true);
 
     // A second save while pending must not move that baseline.
@@ -414,7 +414,7 @@ async fn first_save_records_the_replaced_file_as_running() {
     edit2["devices"][0]["gain"] = json!(33);
     send(&h.router, json_req("PUT", "/api/instances/alpha?restart=false", &edit2)).await;
     let (_, _, plan) = send(&h.router, json_req("POST", "/api/instances/alpha/plan", &edit2)).await;
-    assert_eq!(plan["live"], json!(["device[0]: gain -> 33"]));
+    assert_eq!(plan["live"], json!(["Device 1: Gain changes to 33 dB."]));
 }
 
 #[tokio::test]
