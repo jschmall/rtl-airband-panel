@@ -9,7 +9,7 @@ reach it from other devices or let it control systemd, see
 - [Editing and saving](#editing-and-saving)
 - [Applying changes without a restart](#applying-changes-without-a-restart)
 - [Hardware](#hardware)
-- [Stats](#stats)
+- [Statistics](#statistics)
 - [Logs](#logs)
 - [Themes and phones](#themes-and-phones)
 - [Stock rtl_airband](#stock-rtl_airband)
@@ -25,32 +25,31 @@ service of the same name, `<name>.service`. Pick any names you like.
 
 ![Overview](./screenshots/overview.png)
 
-- **Overview** shows every instance as a card:
-  - its status (running, starting, failed, stopped) and uptime;
-  - buffer overflows and output failures, in the top right. They count
-    from the last time the panel restarted the instance or applied a
-    change live ("since …" underneath); before that, from when the
-    process started;
-  - the frequencies it listens on;
-  - each SDR's **window**: the range around its center frequency where
-    channels can go. A new channel inside the window fits on that dongle
-    without retuning it.
+- **Overview** shows what the SDRs do now:
+  - **Receives now** has a card for each channel that receives a
+    transmission. Click a card to open its instance.
+  - **Channels in each SDR window (MHz)** has one line for each SDR, lowest
+    frequency first. The line is the SDR's **window**: the range around its
+    center frequency where channels can go. Each mark is a channel, and a
+    large green mark is a channel that receives now. A new channel fits in
+    an empty part of the window without a change to the center frequency.
+    Hover over a mark for its frequency and label.
+  - A problem replaces the range on the right: *Failed*, *Stopped*,
+    *SDR failed* or *Restart necessary*.
 
-  The tiles at the top count instances that are running, failed, or have
-  saved changes waiting for a restart.
-- **The left-hand list** shows every instance with its status light, its
-  SDR's serial number and center frequency in MHz (*name - serial - center*).
-  The panel is as wide as that needs, up to a quarter of the page; past
+  Live data needs a control socket (see [Hardware](#hardware)).
+  Without one, the lines show the configured channels only.
+- **The left-hand list** shows every instance with its status light and
+  its SDR's center frequency in MHz. Instances with a problem are at the top,
+  with one word for the problem in place of the frequency. Hover over a row
+  for the serial number and the status.
+  The panel is as wide as the list needs, up to a quarter of the page; past
   that, long names are shortened. Drag the panel's right edge to set the
   width yourself (up to half the page), and double-click the edge to go
-  back to automatic. The width is remembered in that browser. In a panel too
-  narrow for all three, the frequency is left out. Hover over a row for the
-  full details. **Sort
-  by** orders it by name, serial or center frequency, and is remembered in
-  that browser. Type
-  in the filter box to find an instance by name, channel label, frequency
-  or modulation.
-- **+ New** creates an instance (config file and service). Rename, restart
+  back to automatic. The width is remembered in that browser. Type in the
+  *Find an instance* box to find one by name, channel label, frequency or
+  modulation.
+- **+** adds an instance (config file and service). Rename, restart
   and delete are at the top of each instance's page.
 
 ## Editing and saving
@@ -206,11 +205,11 @@ Live readings need an instance running the bundled fork (v6.4.0 or later)
 with `control_socket_path` set. Other instances show their configured
 values and say why they aren't live.
 
-## Stats
+## Statistics
 
-![Stats page](./screenshots/stats.png)
+![Statistics page](./screenshots/stats.png)
 
-The Stats page charts each channel's signal against its squelch level over
+The Statistics page charts each channel's signal against its squelch level over
 the last hour, 6 hours or day, with device and output counters below. An
 instance needs `stats_filepath` set in its config for this. History is
 kept for 7 days by default.
@@ -256,14 +255,14 @@ The bottom of the left-hand list switches between automatic (follows your
 system), dark and light.
 
 On a phone or a small tablet the layout changes:
-- **Overview, Stats, Hardware and Errors** are tabs along the bottom, or a
+- **Overview, Hardware, Statistics and Errors** are tabs along the bottom, or a
   strip on the left when the phone is on its side. The instances, and the
   theme switch, are behind the **☰** button.
 - In the editor, devices, channels and outputs open as full-width sections.
   Their actions (Disable, Enabled, Duplicate, Copy to channel, Remove) are
   behind the **⋯** button at the end of each row; a row that's switched off
   says so beside its name.
-- Hardware channel readings and Stats device counters are lists instead of
+- Hardware channel readings and Statistics device counters are lists instead of
   tables on an upright phone.
 
 <p>
@@ -395,7 +394,7 @@ with comments, is in `.backups/<name>/`.
 whole numbers, and the panel won't save a decimal there. In Hz fields,
 rtl_airband would read a decimal as MHz.
 
-**The Stats page is empty.** The instance needs `stats_filepath` set, and
+**The Statistics page is empty.** The instance needs `stats_filepath` set, and
 needs to be running for a few minutes to collect history.
 
 **The Hardware page says "Not live".** The reason is shown next to the

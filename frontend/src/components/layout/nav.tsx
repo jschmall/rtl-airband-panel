@@ -52,7 +52,7 @@ export function ErrorsBadge({ className = "" }: { className?: string }) {
   if (count === 0) return null;
   return (
     <span
-      title={`${count} unacknowledged error${count === 1 ? "" : "s"} or warning${count === 1 ? "" : "s"}`}
+      title={`${count} new error${count === 1 ? "" : "s"} or warning${count === 1 ? "" : "s"}`}
       className={`${className} rounded-full border px-1.5 text-[10px] font-semibold tabular-nums ${
         anyError ? "border-red-500/40 bg-red-500/10 text-red-300" : "border-amber-500/40 bg-amber-500/10 text-amber-300"
       }`}
@@ -65,7 +65,7 @@ export function ErrorsBadge({ className = "" }: { className?: string }) {
 /** The app's sections, for the wide layout's Rail and the compact one's TabNav. */
 export const NAV_ITEMS: { to: string; label: string; Icon: ComponentType; end?: boolean; badge?: boolean }[] = [
   { to: "/", label: "Overview", Icon: OverviewIcon, end: true },
-  { to: "/stats", label: "Stats", Icon: StatsIcon },
   { to: "/hardware", label: "Hardware", Icon: HardwareIcon },
+  { to: "/stats", label: "Statistics", Icon: StatsIcon },
   { to: "/errors", label: "Errors", Icon: ErrorsIcon, badge: true },
 ];

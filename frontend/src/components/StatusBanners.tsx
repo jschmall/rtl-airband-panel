@@ -15,7 +15,7 @@ export function StatusBanners() {
   const pending = (instances ?? []).filter((i) => i.pendingRestart).map((i) => i.name);
 
   async function restartAll() {
-    if (!window.confirm(`Restart ${pending.length} instance${pending.length === 1 ? "" : "s"} (${pending.join(", ")})? Each one's live audio is interrupted for a few seconds.`)) {
+    if (!window.confirm(`Restart ${pending.length} instance${pending.length === 1 ? "" : "s"} (${pending.join(", ")})? The live audio stops for some seconds.`)) {
       return;
     }
     setBusy(true);
@@ -23,11 +23,11 @@ export function StatusBanners() {
     try {
       const results = await api.restartPending();
       const failed = Object.entries(results).filter(([, r]) => "error" in r);
-      if (failed.length) setError(`Failed to restart: ${failed.map(([n]) => n).join(", ")}`);
+      if (failed.length) setError(`These instances did not restart: ${failed.map(([n]) => n).join(", ")}`);
       await refresh();
       void pollBriefly();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Restart failed");
+      setError(err instanceof ApiError ? err.message : "The restart failed.");
     } finally {
       setBusy(false);
     }
@@ -37,13 +37,13 @@ export function StatusBanners() {
     <div className="space-y-2 empty:hidden">
       {connection === "offline" && (
         <div role="alert" className="rounded border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-300">
-          Can't reach the panel server. Showing the last known state; retrying in the background.
+          The panel cannot connect to the server. It shows the last known data, and it tries again automatically.
         </div>
       )}
       {pending.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">
           <span>
-            Saved but not running yet:{" "}
+            Restart to use the saved changes:{" "}
             {pending.map((name, i) => (
               <span key={name}>
                 {i > 0 && ", "}
@@ -59,7 +59,7 @@ export function StatusBanners() {
             onClick={() => void restartAll()}
             className="rounded border border-amber-500/50 px-2.5 py-1 text-xs font-medium hover:bg-amber-500/20 disabled:opacity-50"
           >
-            {busy ? "Restarting…" : pending.length === 1 ? "Restart it" : `Restart all ${pending.length}`}
+            {busy ? "Restarting…" : pending.length === 1 ? "Restart" : `Restart all ${pending.length}`}
           </button>
           {error && <p className="w-full text-xs text-red-300">{error}</p>}
         </div>

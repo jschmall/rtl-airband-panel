@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
-import { INSTANCE_SORT_LABEL, loadInstanceSort, saveInstanceSort, sortInstances, type InstanceSort } from "../../lib/instance-sort.js";
+import { sortByProblem } from "../../lib/instance-status.js";
 import { useInstanceList, type Connection } from "../../state/InstanceListContext.js";
 import { applyThemePreference, loadThemePreference, type ThemePreference } from "../../lib/theme.js";
 import { GuardedLink, GuardedNavLink } from "../GuardedLink.js";
-import { HealthLight, healthLabel } from "../HealthLight.js";
-import { InstanceLabel, InstanceLabelSizer, instanceDescription } from "./InstanceLabel.js";
+import { HealthLight } from "../HealthLight.js";
+import { InstanceLabel, instanceDescription } from "./InstanceLabel.js";
 import { ErrorsBadge, NAV_ITEMS } from "./nav.js";
 
 const navItemClass = ({ isActive }: { isActive: boolean }) =>
@@ -12,25 +12,21 @@ const navItemClass = ({ isActive }: { isActive: boolean }) =>
     isActive ? "bg-slate-800 text-slate-50" : "text-slate-300 hover:bg-slate-800/60 hover:text-slate-50"
   }`;
 
-const CONNECTION: Record<Connection, { label: string; light: string; title: string }> = {
-  live: { label: "Live", light: "bg-emerald-500", title: "Receiving live updates from the panel server" },
-  polling: { label: "Polling", light: "bg-amber-500", title: "No live update channel; refreshing every 20 seconds" },
-  offline: { label: "Offline", light: "bg-red-500", title: "The panel server can't be reached" },
+/** Shown only when there's a problem: no news is good news. */
+const CONNECTION: Record<Exclude<Connection, "live">, { label: string; light: string; title: string }> = {
+  polling: { label: "No live updates", light: "bg-amber-500", title: "The panel gets new data every 20 seconds." },
+  offline: { label: "No connection", light: "bg-red-500", title: "The panel cannot connect to the server." },
 };
 
 const THEME_NEXT: Record<ThemePreference, ThemePreference> = { system: "dark", dark: "light", light: "system" };
-const THEME_LABEL: Record<ThemePreference, string> = { system: "Auto theme", dark: "Dark theme", light: "Light theme" };
+const THEME_LABEL: Record<ThemePreference, string> = { system: "automatic", dark: "dark", light: "light" };
 
 function RailFooter() {
   const { connection } = useInstanceList();
   const [theme, setTheme] = useState<ThemePreference>(loadThemePreference);
-  const c = CONNECTION[connection];
+  const problem = connection === "live" ? null : CONNECTION[connection];
   return (
-    <div className="flex items-center justify-between border-t border-slate-800 px-3 py-2 text-xs text-slate-400">
-      <span className="flex items-center gap-1.5" title={c.title}>
-        <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${c.light}`} />
-        {c.label}
-      </span>
+    <div className="flex flex-wrap items-center justify-between gap-x-3 px-3 py-2 text-xs text-slate-400">
       <button
         type="button"
         onClick={() => {
@@ -38,31 +34,30 @@ function RailFooter() {
           applyThemePreference(next);
           setTheme(next);
         }}
-        title="Switch theme (auto follows your system)"
-        className="rounded px-1.5 py-0.5 hover:bg-slate-800 hover:text-slate-200"
+        title="Change the theme. Automatic uses the theme of your system."
+        className="rounded px-1.5 py-1 hover:bg-slate-800 hover:text-slate-200"
       >
-        {THEME_LABEL[theme]}
+        Theme: {THEME_LABEL[theme]}
       </button>
+      {problem && (
+        <span role="status" className="flex items-center gap-1.5 px-1.5" title={problem.title}>
+          <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${problem.light}`} />
+          {problem.label}
+        </span>
+      )}
     </div>
   );
 }
 
-function PendingBadge() {
-  return (
-    <span className="flex-shrink-0 rounded border border-amber-500/40 px-1 text-[10px] font-medium uppercase tracking-wide text-amber-300">pending</span>
-  );
-}
-
 /**
- * Left navigation: app sections, then every instance with its status light.
+ * Left navigation: app sections, then every instance, those with a problem first.
  * `instancesOnly` leaves the sections out, for the compact layout's drawer,
  * where TabNav has them.
  */
 export function Rail({ instancesOnly = false }: { instancesOnly?: boolean }) {
   const { instances, filteredInstances, searchQuery, setSearchQuery, error } = useInstanceList();
-  const [sort, setSort] = useState<InstanceSort>(loadInstanceSort);
   const listed = filteredInstances ?? instances;
-  const shown = useMemo(() => listed && sortInstances(listed, sort), [listed, sort]);
+  const shown = useMemo(() => listed && sortByProblem(listed), [listed]);
   const query = searchQuery.trim().toLowerCase();
 
   return (
@@ -89,9 +84,9 @@ export function Rail({ instancesOnly = false }: { instancesOnly?: boolean }) {
       )}
 
       <div className="flex items-center justify-between px-4">
-        <span className="text-xs font-medium uppercase tracking-wider text-slate-500">Instances</span>
-        <GuardedNavLink to="/instances/new" title="New instance" className="rounded px-1.5 text-sm leading-6 text-sky-400 hover:bg-slate-800">
-          + New
+        <span className="text-[13px] text-slate-400">Instances</span>
+        <GuardedNavLink to="/instances/new" title="Add an instance" aria-label="Add an instance" className="rounded px-2 text-lg leading-6 text-sky-400 hover:bg-slate-800">
+          +
         </GuardedNavLink>
       </div>
       <div className="px-3 pb-2 pt-1">
@@ -99,28 +94,11 @@ export function Rail({ instancesOnly = false }: { instancesOnly?: boolean }) {
           type="search"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Filter by name, label, MHz…"
-          aria-label="Search instances"
+          placeholder="Find an instance"
+          aria-label="Find an instance"
+          title="Enter a name, a channel label or a frequency."
           className="h-10 w-full rounded-md border border-slate-800 bg-slate-950 px-2 text-base lg:h-7 lg:text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
         />
-        <label className="mt-1.5 flex items-center gap-2 whitespace-nowrap text-xs text-slate-500">
-          Sort by
-          <select
-            value={sort}
-            onChange={(e) => {
-              const v = e.target.value as InstanceSort;
-              setSort(v);
-              saveInstanceSort(v);
-            }}
-            className="h-10 min-w-0 flex-1 rounded-md border border-slate-800 bg-slate-950 px-2 text-base text-slate-100 focus:border-sky-500 focus:outline-none lg:h-7 lg:px-1 lg:text-xs"
-          >
-            {(Object.keys(INSTANCE_SORT_LABEL) as InstanceSort[]).map((k) => (
-              <option key={k} value={k}>
-                {INSTANCE_SORT_LABEL[k]}
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
 
       {error && <p className="mx-3 mb-2 rounded bg-red-500/10 px-2 py-1 text-xs text-red-300">{error}</p>}
@@ -129,7 +107,7 @@ export function Rail({ instancesOnly = false }: { instancesOnly?: boolean }) {
         {shown === null ? (
           <p className="px-2 text-xs text-slate-500">Loading…</p>
         ) : shown.length === 0 ? (
-          <p className="px-2 text-xs text-slate-500">{instances?.length ? `Nothing matches "${searchQuery}".` : "No instances yet."}</p>
+          <p className="px-2 text-xs text-slate-500">{instances?.length ? `No results for "${searchQuery}".` : "There are no instances."}</p>
         ) : (
           shown.map((instance) => {
             const matched =
@@ -140,15 +118,14 @@ export function Rail({ instancesOnly = false }: { instancesOnly?: boolean }) {
               <GuardedNavLink
                 key={instance.name}
                 to={`/instances/${encodeURIComponent(instance.name)}`}
-                title={`${instanceDescription(instance.name, instance.devices ?? [])}\n${healthLabel(instance.status.activeState)} (${instance.status.subState})${instance.pendingRestart ? " -- saved config not running yet" : ""}`}
+                title={instanceDescription(instance)}
                 className={({ isActive }) =>
                   `block rounded-md px-2.5 py-2.5 text-sm lg:py-1.5 ${isActive ? "bg-slate-800 text-slate-50" : "text-slate-300 hover:bg-slate-800/60 hover:text-slate-50"}`
                 }
               >
                 <span className="flex items-center gap-2">
-                  <HealthLight state={instance.status.activeState} />
-                  <InstanceLabel name={instance.name} devices={instance.devices ?? []} />
-                  {instance.pendingRestart && <PendingBadge />}
+                  <HealthLight state={instance.status.activeState} attention={instance.pendingRestart} />
+                  <InstanceLabel instance={instance} />
                 </span>
                 {matched.length > 0 && <span className="ml-4 block break-words text-xs text-slate-500 lg:truncate">{matched.join(", ")}</span>}
               </GuardedNavLink>
@@ -175,8 +152,7 @@ export function RailSizer() {
       {instances?.map((instance) => (
         <div key={instance.name} className="flex w-max items-center gap-2 px-2.5 text-sm">
           <HealthLight state={instance.status.activeState} />
-          <InstanceLabelSizer name={instance.name} devices={instance.devices ?? []} />
-          {instance.pendingRestart && <PendingBadge />}
+          <InstanceLabel instance={instance} />
         </div>
       ))}
     </div>

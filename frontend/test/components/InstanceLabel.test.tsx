@@ -1,38 +1,35 @@
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
-import { formatCenterMHz, InstanceLabel, InstanceLabelSizer, instanceDescription } from "../../src/components/layout/InstanceLabel.js";
-import type { DeviceSummary } from "../../src/api/client.js";
+import { formatCenterMHz, InstanceLabel, instanceDescription } from "../../src/components/layout/InstanceLabel.js";
+import type { DeviceSummary, InstanceSummary, UnitActiveState } from "../../src/api/client.js";
 
-// Which parts fit is layout, checked in a browser; this covers what's there to fit.
-const text = (devices: DeviceSummary[]) => render(<InstanceLabel name="rtl_151" devices={devices} />).container.textContent;
+const inst = (devices: DeviceSummary[], activeState: UnitActiveState = "active", pendingRestart = false) =>
+  ({ name: "rtl_151", devices, pendingRestart, status: { activeState } }) as InstanceSummary;
+const text = (i: InstanceSummary) => [...render(<InstanceLabel instance={i} />).container.firstElementChild!.children].map((e) => e.textContent);
 
 describe("InstanceLabel", () => {
-  it("is name - serial - center frequency", () => {
-    expect(text([{ serial: "11", centerFreqHz: 151_752_500 }])).toBe("rtl_151 - 11 - 151.7525");
+  it("shows the name and the center frequency", () => {
+    expect(text(inst([{ serial: "11", centerFreqHz: 151_752_500 }]))).toEqual(["rtl_151", "151.7525"]);
+    expect(text(inst([{ serial: "11" }]))).toEqual(["rtl_151"]);
+    expect(text(inst([]))).toEqual(["rtl_151"]);
   });
 
-  it("leaves out what the config doesn't have", () => {
-    expect(text([])).toBe("rtl_151");
-    expect(text([{ serial: "11" }])).toBe("rtl_151 - 11");
-    expect(text([{ centerFreqHz: 42_430_000 }])).toBe("rtl_151 - 42.430");
-    expect(text([{}])).toBe("rtl_151");
+  it("says how many more SDRs there are", () => {
+    expect(text(inst([{ centerFreqHz: 151e6 }, {}]))).toEqual(["rtl_151", "151.000 +1"]);
+    expect(text(inst([{}, {}, {}]))).toEqual(["rtl_151", "+2"]);
   });
 
-  it("shows the first of several SDRs and how many more", () => {
-    expect(text([{ serial: "11", centerFreqHz: 151e6 }, { serial: "12" }])).toBe("rtl_151 - 11 +1 - 151.000");
-    expect(text([{}, {}, {}])).toBe("rtl_151 - +2");
-  });
-
-  it("is measured with the same text", () => {
-    const cases: DeviceSummary[][] = [[], [{}], [{ serial: "11" }], [{ serial: "11", centerFreqHz: 151_752_500 }, { serial: "12" }]];
-    for (const devices of cases) {
-      const sizer = render(<InstanceLabelSizer name="rtl_151" devices={devices} />).container.textContent;
-      expect(sizer).toBe(text(devices));
-    }
+  it("shows a problem in place of the frequency", () => {
+    const sdr = [{ centerFreqHz: 151e6 }];
+    expect(text(inst(sdr, "failed", true))).toEqual(["rtl_151", "Failed"]);
+    expect(text(inst(sdr, "active", true))).toEqual(["rtl_151", "Restart"]);
+    expect(text(inst(sdr, "inactive"))).toEqual(["rtl_151", "Stopped"]);
   });
 
   it("formats and describes", () => {
     expect([42_430_000, 151_752_500, 169_618_750].map(formatCenterMHz)).toEqual(["42.430", "151.7525", "169.6188"]);
-    expect(instanceDescription("a", [{ serial: "1", centerFreqHz: 42_430_000 }, { serial: "2" }, {}])).toBe("a\nSN 1, center 42.430 MHz\nSN 2");
+    expect(instanceDescription(inst([{ serial: "1", centerFreqHz: 42_430_000 }, { serial: "2" }, {}], "active", true))).toBe(
+      "rtl_151\nSerial number 1, center 42.430 MHz\nSerial number 2\nStatus: Running\nRestart the instance to use the saved changes."
+    );
   });
 });
