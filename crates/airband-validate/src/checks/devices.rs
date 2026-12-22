@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use airband_config::domain::{Channel, Device, RtlAirbandConfig};
 
 use crate::constants::*;
+use crate::labels::label;
 use crate::types::Issues;
 use crate::view::{ChannelView, is_scan_device, js};
 
@@ -42,7 +43,7 @@ pub fn frequency_window(config: &RtlAirbandConfig, issues: &mut Issues) {
                 "frequency-out-of-window",
                 format!("$.devices[{di}].channels[{ci}]"),
                 format!(
-                    "channel frequency {} Hz is outside of the SDR's usable operating bandwidth ({}-{} Hz around centerfreq {} Hz)",
+                    "The channel frequency {} Hz is not in the SDR window. The window is from {} to {} Hz, with its center at {} Hz.",
                     js(freq),
                     js(centerfreq - bw_limit),
                     js(centerfreq + bw_limit),
@@ -80,9 +81,10 @@ pub fn bin_collisions(config: &RtlAirbandConfig, issues: &mut Issues) {
                     "fft-bin-collision",
                     format!("$.devices[{di}].channels[{ci}]"),
                     format!(
-                        "channel frequency {} Hz collides with channels[{anchor_ci}]'s {} Hz — both quantize to FFT bin {} (bin width {} Hz), so only one will be demodulated correctly",
+                        "{} Hz and {} Hz (channel {}) are in the same FFT bin. Only one of these channels can have the correct audio. The bin is number {} and its width is {} Hz.",
                         js(freq),
                         js(*anchor_freq),
+                        anchor_ci + 1,
                         js(bin),
                         js(bin_width_hz)
                     ),
@@ -106,7 +108,7 @@ pub fn scan_mode(config: &RtlAirbandConfig, issues: &mut Issues) {
                     "scan-mode-single-channel",
                     &device_path,
                     format!(
-                        "device is in scan mode but has {} channel entries; scan mode allows exactly one",
+                        "This device is in scan mode and has {} channels. In scan mode, a device must have one channel.",
                         device.channels.len()
                     ),
                 );
@@ -115,14 +117,14 @@ pub fn scan_mode(config: &RtlAirbandConfig, issues: &mut Issues) {
                 issues.error(
                     "scan-mode-channel-shape-mismatch",
                     &device_path,
-                    "device is in scan mode but its channel uses 'freq' instead of 'freqs'",
+                    "This device is in scan mode, but its channel does not have a list of frequencies.",
                 );
             }
         } else if scan_channel_count > 0 {
             issues.error(
                 "scan-mode-channel-shape-mismatch",
                 &device_path,
-                "device has a channel using 'freqs' (scan mode) but the device's mode is not \"scan\"",
+                "This device has a scan channel, but the device is not in scan mode.",
             );
         }
 
@@ -134,7 +136,7 @@ pub fn scan_mode(config: &RtlAirbandConfig, issues: &mut Issues) {
                 issues.error(
                     "scan-freqs-empty",
                     format!("{channel_path}.freqs"),
-                    "freqs should be a list with at least one element",
+                    "This scan channel has no frequencies. Add one or more.",
                 );
             }
             let list_len = |v: &Option<airband_config::domain::NumberOrList>| match v {
@@ -159,13 +161,13 @@ pub fn scan_mode(config: &RtlAirbandConfig, issues: &mut Issues) {
                     issues.error(
                         "scan-list-too-short",
                         path,
-                        format!("'{field}' has {len} entries but 'freqs' has {freq_count}; RTLSDR-Airband requires at least one entry per scanned frequency"),
+                        format!("The number of values in {} is {len}, but the number of frequencies is {freq_count}. Each frequency must have a value.", label(field)),
                     );
                 } else if len > freq_count {
                     issues.warning(
                         "scan-list-too-long",
                         path,
-                        format!("'{field}' has {len} entries but 'freqs' only has {freq_count}; the extra entries are ignored"),
+                        format!("The number of values in {} is {len}, but the number of frequencies is {freq_count}. rtl_airband ignores the extra values.", label(field)),
                     );
                 }
             }
@@ -190,33 +192,35 @@ pub fn device_requirements(config: &RtlAirbandConfig, issues: &mut Issues) {
             issues.error(
                 "device-type-unsupported",
                 &path,
-                format!("unsupported device type '{ty}' (must be one of: {})", KNOWN_DEVICE_TYPES.join(", ")),
+                format!("Device type \"{ty}\" is not valid. Use one of these: {}.", KNOWN_DEVICE_TYPES.join(", ")),
             );
         }
         if !is_soapy && device.gain.is_none() {
             issues.error(
                 "device-gain-required",
                 &path,
-                format!(
-                    "device type '{ty}' requires a 'gain' value (only soapysdr devices may omit it, to enable AGC)"
-                ),
+                format!("This device has no gain. A device of type {ty} must have a gain value."),
             );
         }
         if is_soapy && device.device_string.is_none() {
-            issues.error("device-string-required", &path, "soapysdr devices require a 'device_string'");
+            issues.error(
+                "device-string-required",
+                &path,
+                "This device has no device string. A device of type soapysdr must have one.",
+            );
         }
         if !is_scan_device(device) && device.centerfreq.is_none() {
             issues.error(
                 "device-centerfreq-required",
                 &path,
-                "device is in multichannel mode and requires a 'centerfreq'",
+                "This device has no center frequency. In multichannel mode, a device must have one.",
             );
         }
         if (is_rtl || is_miri) && device.serial.is_none() && device.index.is_none() {
             issues.error(
                 "device-serial-or-index-required",
                 &path,
-                format!("device type '{ty}' requires either 'serial' or 'index' to select a dongle"),
+                format!("This device has no serial number and no index. A device of type {ty} must have one of them."),
             );
         }
 
@@ -225,7 +229,7 @@ pub fn device_requirements(config: &RtlAirbandConfig, issues: &mut Issues) {
             issues.error(
                 "device-sample-rate-too-low",
                 &path,
-                format!("sample_rate {} must be greater than {}", js(sample_rate), js(MIN_SAMPLE_RATE_HZ)),
+                format!("Sample rate is {} Hz. It must be more than {} Hz.", js(sample_rate), js(MIN_SAMPLE_RATE_HZ)),
             );
         }
         let (dead_min, dead_max) = RTLSDR_SAMPLE_RATE_DEAD_ZONE;
@@ -234,7 +238,7 @@ pub fn device_requirements(config: &RtlAirbandConfig, issues: &mut Issues) {
                 "device-sample-rate-unsupported",
                 &path,
                 format!(
-                    "sample_rate {} is outside librtlsdr's supported ranges (225001-300000 or 900001-3200000 Hz)",
+                    "Sample rate is {} Hz. It must be from 225001 to 300000 Hz, or from 900001 to 3200000 Hz.",
                     js(sample_rate)
                 ),
             );
@@ -243,7 +247,7 @@ pub fn device_requirements(config: &RtlAirbandConfig, issues: &mut Issues) {
             && is_rtl
             && b <= 0.0
         {
-            issues.error("device-buffers-invalid", &path, format!("buffers {} must be greater than 0", js(b)));
+            issues.error("device-buffers-invalid", &path, format!("Buffers is {}. It must be 1 or more.", js(b)));
         }
         if let Some(b) = device.buffer_size
             && is_rtl
@@ -253,7 +257,7 @@ pub fn device_requirements(config: &RtlAirbandConfig, issues: &mut Issues) {
                 "device-buffer-size-invalid",
                 &path,
                 format!(
-                    "buffer_size {} must be a positive multiple of 512, at most {}",
+                    "USB transfer size is {} bytes. It must be a multiple of 512, from 512 to {}.",
                     js(b),
                     js(RTLSDR_MAX_USB_BUF_LEN)
                 ),
@@ -263,7 +267,7 @@ pub fn device_requirements(config: &RtlAirbandConfig, issues: &mut Issues) {
             && is_miri
             && b <= 0.0
         {
-            issues.error("device-num-buffers-invalid", &path, format!("num_buffers {} must be greater than 0", js(b)));
+            issues.error("device-num-buffers-invalid", &path, format!("Buffers is {}. It must be 1 or more.", js(b)));
         }
         if let Some(r) = device.reserve_channels
             && r < 0.0
@@ -271,7 +275,7 @@ pub fn device_requirements(config: &RtlAirbandConfig, issues: &mut Issues) {
             issues.error(
                 "device-reserve-channels-negative",
                 &path,
-                format!("reserve_channels {} must not be negative", js(r)),
+                format!("Reserve channels is {}. It must be 0 or more.", js(r)),
             );
         }
         if let Some(r) = device.reserve_channels
@@ -281,7 +285,7 @@ pub fn device_requirements(config: &RtlAirbandConfig, issues: &mut Issues) {
             issues.error(
                 "device-reserve-channels-scan-unsupported",
                 &path,
-                "reserve_channels is not supported in scan mode",
+                "A device in scan mode cannot have reserve channels.",
             );
         }
         if let Some(bw) = device.bandwidth
@@ -291,7 +295,7 @@ pub fn device_requirements(config: &RtlAirbandConfig, issues: &mut Issues) {
             issues.error(
                 "device-bandwidth-negative",
                 &path,
-                format!("bandwidth {} must not be negative (0 = automatic)", js(bw)),
+                format!("Tuner bandwidth is {} Hz. It must be 0 or more. 0 is automatic.", js(bw)),
             );
         }
     }
@@ -318,7 +322,7 @@ pub fn disable_cascade(config: &RtlAirbandConfig, issues: &mut Issues) {
                 issues.error(
                     "no-active-outputs",
                     format!("{device_path}.channels[{ci}]"),
-                    "every output on this channel is disabled (or none is configured); RTLSDR-Airband requires at least one non-disabled output per channel",
+                    "This channel has no output that is on. It must have one or more.",
                 );
             }
         }
@@ -326,16 +330,12 @@ pub fn disable_cascade(config: &RtlAirbandConfig, issues: &mut Issues) {
             issues.error(
                 "no-active-channels",
                 &device_path,
-                "every channel on this device is disabled (or none is configured); RTLSDR-Airband requires at least one non-disabled channel per device",
+                "This device has no channel that is on. It must have one or more.",
             );
         }
     }
     if active_devices == 0 {
-        issues.error(
-            "no-active-devices",
-            "$",
-            "every device is disabled (or none is configured); RTLSDR-Airband requires at least one non-disabled device",
-        );
+        issues.error("no-active-devices", "$", "This instance has no device that is on. It must have one or more.");
     }
     for (mi, mixer) in config.mixers.iter().flatten().enumerate() {
         if mixer.disable == Some(true) {
@@ -345,7 +345,7 @@ pub fn disable_cascade(config: &RtlAirbandConfig, issues: &mut Issues) {
             issues.error(
                 "no-active-mixer-outputs",
                 format!("$.mixers[{mi}]"),
-                "every output on this mixer is disabled (or none is configured); RTLSDR-Airband requires at least one non-disabled output per mixer",
+                "This mixer has no output that is on. It must have one or more.",
             );
         }
     }

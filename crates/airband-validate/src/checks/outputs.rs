@@ -20,7 +20,7 @@ pub fn send_tx_tags(config: &RtlAirbandConfig, issues: &mut Issues) {
                     issues.error(
                         "send-tx-tags-not-supported-on-scan-mode",
                         format!("$.devices[{di}].channels[{ci}].outputs[{oi}]"),
-                        "send_tx_tags is not supported on scan-mode channels — the frequency itself changes at runtime there; use send_scan_freq_tags instead",
+                        "A scan channel cannot show the channel label as the title. Show the scan frequency as the title.",
                     );
                 }
             }
@@ -41,7 +41,7 @@ pub fn tx_tag_idle_text(config: &RtlAirbandConfig, issues: &mut Issues) {
                 issues.error(
                     "tx-tag-idle-text-needs-send-tx-tags",
                     format!("{prefix}.outputs[{oi}].tx_tag_idle_text"),
-                    "Title when quiet needs Send tx tags on this output; rtl_airband won't start without it",
+                    "Title between transmissions has no effect if the channel label is not the title. rtl_airband cannot start with this combination.",
                 );
             }
         }
@@ -64,14 +64,14 @@ pub fn rdio_scanner(config: &RtlAirbandConfig, issues: &mut Issues) {
                 issues.error(
                     "rdio-scanner-requires-split-on-transmission",
                     &output_path,
-                    "rdio_scanner requires split_on_transmission to be true on the same output",
+                    "The rdio-scanner upload needs a new file for each transmission. That setting is off.",
                 );
             }
             if is_scan {
                 issues.error(
                     "rdio-scanner-not-supported-on-scan-mode",
                     &output_path,
-                    "rdio_scanner is not supported on scan-mode channels — talkgroup_id and the other per-channel fields are fixed at config time and can't track the frequency currently being scanned",
+                    "A scan channel cannot upload to rdio-scanner. The talkgroup ID cannot change with the frequency.",
                 );
             }
             if let Some(t) = rdio.timeout_ms
@@ -80,7 +80,7 @@ pub fn rdio_scanner(config: &RtlAirbandConfig, issues: &mut Issues) {
                 issues.error(
                     "rdio-scanner-invalid-timeout",
                     format!("{output_path}.rdio_scanner.timeout_ms"),
-                    "rdio_scanner timeout_ms must be greater than 0 (0 means libcurl never times out)",
+                    "The rdio-scanner timeout must be more than 0 ms.",
                 );
             }
             if let Some(r) = rdio.max_retries
@@ -89,7 +89,7 @@ pub fn rdio_scanner(config: &RtlAirbandConfig, issues: &mut Issues) {
                 issues.error(
                     "rdio-scanner-invalid-max-retries",
                     format!("{output_path}.rdio_scanner.max_retries"),
-                    "rdio_scanner max_retries must not be negative",
+                    "The maximum number of retries must be 0 or more.",
                 );
             }
         }
@@ -100,7 +100,7 @@ pub fn rdio_scanner(config: &RtlAirbandConfig, issues: &mut Issues) {
         issues.error(
             "rdio-scanner-invalid-queue-depth",
             "$.rdio_scanner_queue_depth",
-            "rdio_scanner_queue_depth must be greater than 0",
+            "The rdio-scanner queue size must be 1 or more.",
         );
     }
 }
@@ -116,7 +116,7 @@ pub fn file_output_flags(config: &RtlAirbandConfig, issues: &mut Issues) {
                 issues.error(
                     "file-output-continuous-and-split-on-transmission",
                     format!("{prefix}.outputs[{oi}]"),
-                    "can't have both continuous and split_on_transmission set on the same file output",
+                    "This output cannot record continuously and also make a new file for each transmission. Set only one.",
                 );
             }
         }
@@ -134,7 +134,7 @@ pub fn udp_stream_sample_rate(config: &RtlAirbandConfig, issues: &mut Issues) {
                 issues.error(
                     "udp-stream-sample-rate-non-positive",
                     format!("{prefix}.outputs[{oi}].sample_rate"),
-                    "udp_stream sample_rate must be greater than 0",
+                    "The sample rate of a UDP stream must be more than 0 Hz.",
                 );
             }
         }
@@ -152,7 +152,7 @@ pub fn post_write_script(config: &RtlAirbandConfig, issues: &mut Issues) {
                 issues.warning(
                     "post-write-script-runs-arbitrary-command",
                     format!("{prefix}.outputs[{oi}].post_write_script"),
-                    "post_write_script runs an arbitrary command after every write; make sure this instance's config can't be edited by anyone you wouldn't trust to run commands as the rtl_airband process user",
+                    "rtl_airband runs a script after each file. A person who can change this config can run commands on this computer.",
                 );
             }
         }
@@ -169,7 +169,7 @@ pub fn mixer_remote_output_stream_id(config: &RtlAirbandConfig, issues: &mut Iss
                 issues.error(
                     "mixer-remote-output-stream-id-negative",
                     format!("{prefix}.outputs[{oi}]"),
-                    format!("stream_id {} must not be negative", js(o.stream_id)),
+                    format!("Stream ID is {}. It must be 0 or more.", js(o.stream_id)),
                 );
             }
         }

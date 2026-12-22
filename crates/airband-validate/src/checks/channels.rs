@@ -37,7 +37,7 @@ fn ctcss_value(issues: &mut Issues, value: f64, path: String, warn_on_non_positi
                 "ctcss-non-positive",
                 path,
                 format!(
-                    "ctcss value {} Hz is not positive; RTLSDR-Airband ignores it and CTCSS squelch is disabled",
+                    "CTCSS is {} Hz. This is not a valid tone, so rtl_airband ignores it. All signals can open the squelch.",
                     js(value)
                 ),
             );
@@ -56,7 +56,7 @@ fn ctcss_value(issues: &mut Issues, value: f64, path: String, warn_on_non_positi
             "ctcss-near-standard-tone",
             path,
             format!(
-                "ctcss value {} Hz is close to but not exactly the standard tone {} Hz — likely a typo",
+                "CTCSS is {} Hz. This is near the standard tone {} Hz, but it is not the same.",
                 js(value),
                 js(nearest)
             ),
@@ -73,7 +73,11 @@ pub fn filter_cutoffs(config: &RtlAirbandConfig, issues: &mut Issues) {
             issues.error(
                 "lowpass-below-highpass",
                 path,
-                format!("lowpass ({}) must be greater than or equal to highpass ({})", js(lp), js(hp)),
+                format!(
+                    "The low-pass filter ({} Hz) is below the high-pass filter ({} Hz). No audio can go through.",
+                    js(lp),
+                    js(hp)
+                ),
             );
         }
     };
@@ -101,7 +105,7 @@ pub fn modulation(config: &RtlAirbandConfig, issues: &mut Issues) {
             issues.error(
                 "modulation-unrecognized",
                 format!("{path}.modulation"),
-                format!("unknown modulation '{m}' (must start with \"nfm\" or \"am\")"),
+                format!("Modulation \"{m}\" is not valid. Use \"am\" or \"nfm\"."),
             );
         }
         if let Channel::Scan(c) = channel {
@@ -110,7 +114,7 @@ pub fn modulation(config: &RtlAirbandConfig, issues: &mut Issues) {
                     issues.error(
                         "modulation-unrecognized",
                         format!("{path}.modulations[{mi}]"),
-                        format!("unknown modulation '{m}' (must start with \"nfm\" or \"am\")"),
+                        format!("Modulation \"{m}\" is not valid. Use \"am\" or \"nfm\"."),
                     );
                 }
             }
@@ -150,7 +154,7 @@ pub fn ampfactor(config: &RtlAirbandConfig, issues: &mut Issues) {
         "ampfactor-negative",
         |c| c.ampfactor(),
         |v| v < 0.0,
-        |v| format!("ampfactor {} must not be negative", js(v)),
+        |v| format!("Ampfactor is {}. It must be 0 or more.", js(v)),
     );
 }
 
@@ -162,7 +166,7 @@ pub fn squelch_threshold(config: &RtlAirbandConfig, issues: &mut Issues) {
         "squelch-threshold-positive",
         |c| c.squelch_threshold(),
         |v| v > 0.0,
-        |v| format!("squelch_threshold {} must be less than or equal to 0", js(v)),
+        |v| format!("Squelch level is {} dBFS. It must be 0 or less.", js(v)),
     );
 }
 
@@ -175,12 +179,7 @@ pub fn squelch_snr_threshold(config: &RtlAirbandConfig, issues: &mut Issues) {
         "squelch-snr-threshold-invalid",
         |c| c.squelch_snr_threshold(),
         |v| v < 0.0 && v != -1.0,
-        |v| {
-            format!(
-                "squelch_snr_threshold {} must be greater than or equal to 0 (or exactly -1 to use the default)",
-                js(v)
-            )
-        },
+        |v| format!("Squelch SNR is {} dB. It must be 0 or more, or -1 for the automatic value.", js(v)),
     );
 }
 
@@ -191,7 +190,7 @@ pub fn squelch_mutual_exclusion(config: &RtlAirbandConfig, issues: &mut Issues) 
             issues.error(
                 "squelch-threshold-and-snr-threshold-both-set",
                 path,
-                "squelch_threshold and squelch_snr_threshold can't both be set on the same channel",
+                "This channel has a squelch level and a squelch SNR. Set only one of them.",
             );
         }
     });
@@ -205,7 +204,7 @@ pub fn notch_q(config: &RtlAirbandConfig, issues: &mut Issues) {
         "notch-q-non-positive",
         |c| c.notch_q(),
         |v| v <= 0.0,
-        |v| format!("notch_q {} must be greater than 0.0", js(v)),
+        |v| format!("Notch filter Q is {}. It must be more than 0.", js(v)),
     );
 }
 
@@ -216,7 +215,7 @@ pub fn enabled_disable_redundant(config: &RtlAirbandConfig, issues: &mut Issues)
             issues.warning(
                 "enabled-false-with-disable",
                 path,
-                "enabled: false has no effect here since disable: true already omits this channel from the config entirely",
+                "This channel is off, so its standby setting has no effect.",
             );
         }
     });
@@ -225,7 +224,7 @@ pub fn enabled_disable_redundant(config: &RtlAirbandConfig, issues: &mut Issues)
             issues.warning(
                 "enabled-false-with-disable",
                 format!("$.mixers[{mi}]"),
-                "enabled: false has no effect here since disable: true already omits this mixer from the config entirely",
+                "This mixer is off, so its standby setting has no effect.",
             );
         }
     }

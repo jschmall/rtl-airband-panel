@@ -5,6 +5,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project doesn't publish to a registry, so versions are tracked via git tags
 (`vX.Y.Z`) rather than npm releases. Versions before 0.3.0 predate this file.
 
+## [0.6.82] - 2026-12-22
+
+### Changed
+
+- **Validation messages follow ASD-STE100.** Each error and warning, and its *How to
+  correct this* text, uses short sentences and the setting names that the editor shows.
+  The rules, the issue codes and the paths have not changed.
+- The parity test compares the severity, code, path and order of each issue with the frozen
+  golden files, but not the message text. The golden files have not changed.
+
 ## [0.6.81] - 2026-12-22
 
 ### Changed

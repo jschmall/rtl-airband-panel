@@ -10,16 +10,29 @@
 
 use airband_config::domain::{Channel, NumberOrList, Output, RtlAirbandConfig};
 
+use crate::labels::label;
 use crate::types::Issues;
 use crate::view::{for_each_output_list, js};
 
 const CODE: &str = "not-whole-number";
 
+/// The panel's name for `name`, which can have an index: "freqs[2]".
+fn shown(name: &str) -> String {
+    match name.strip_suffix(']').and_then(|n| n.split_once('[')) {
+        Some((key, i)) => format!("{} (item {})", label(key), i.parse::<usize>().map_or(0, |i| i + 1)),
+        None => label(name).to_string(),
+    }
+}
+
 fn check(issues: &mut Issues, path: &str, name: &str, value: Option<f64>) {
     if let Some(v) = value
         && !airband_config::jsnum::is_integer(v)
     {
-        issues.error(CODE, format!("{path}.{name}"), format!("{name} {} must be a whole number", js(v)));
+        issues.error(
+            CODE,
+            format!("{path}.{name}"),
+            format!("{} is {}. It must be a whole number.", shown(name), js(v)),
+        );
     }
 }
 
@@ -31,7 +44,11 @@ fn check_hz(issues: &mut Issues, path: &str, name: &str, value: Option<f64>) {
         issues.error(
             CODE,
             format!("{path}.{name}"),
-            format!("{name} {} must be a whole number of Hz (rtl_airband reads a decimal value as MHz)", js(v)),
+            format!(
+                "{} is {}. It must be a whole number of Hz. rtl_airband reads a decimal value as MHz.",
+                shown(name),
+                js(v)
+            ),
         );
     }
 }

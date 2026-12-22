@@ -55,8 +55,8 @@ fn idle_text_needs_fork_v7_7() {
     assert_eq!(warned.len(), 1, "{warned:?}");
     assert_eq!(warned[0].severity, Severity::Warning);
     assert_eq!(warned[0].path, PATH);
-    assert!(warned[0].message.starts_with("Needs jschmall RTLSDR-Airband fork v7.7.0 or newer."));
-    assert!(warned[0].message.contains("the title is cleared between transmissions instead"));
+    assert!(warned[0].message.starts_with("This setting needs fork v7.7.0 or newer."));
+    assert!(warned[0].message.contains("The title is empty between transmissions."));
 
     let v7_7: Vec<String> = v7_6.into_iter().chain(std::iter::once("tx_tag_idle_text".to_string())).collect();
     assert!(validate_config_for(&c, Some(&v7_7)).warnings.iter().all(|i| i.code != "needs-fork-feature"));

@@ -121,7 +121,7 @@ fn a_fork_build_without_a_driver_rejects_its_devices() {
     assert_eq!(driver_errors(&config, Some(BUNDLED_V7_1)), ["$.devices[1]", "$.devices[2]"]);
     let result = validate_config_for(&config, Some(&BUNDLED_V7_1.iter().map(|s| s.to_string()).collect::<Vec<_>>()));
     let miri = result.errors.iter().find(|i| i.path == "$.devices[1]" && i.code == "device-driver-not-built").unwrap();
-    assert!(miri.message.contains("without the mirisdr driver"), "{}", miri.message);
+    assert!(miri.message.contains("does not have the mirisdr driver"), "{}", miri.message);
 
     // A fork v6.5.0 build that compiled both drivers in.
     let mut v6_5: Vec<&str> = BUNDLED_V7_1.iter().copied().filter(|f| *f != "auto_ppm").collect();
@@ -140,9 +140,7 @@ fn auto_ppm_needs_fork_v6_6() {
     let issues = fork_issues(&validate_config_for(&config, Some(&pre_auto_ppm)));
     assert_eq!(issues, [(Severity::Warning, "$.devices[0].auto_ppm".to_string())]);
     let result = validate_config_for(&config, Some(&pre_auto_ppm));
-    assert!(
-        result.warnings.iter().any(|i| i.message.starts_with("Needs jschmall RTLSDR-Airband fork v6.6.0 or newer."))
-    );
+    assert!(result.warnings.iter().any(|i| i.message.starts_with("This setting needs fork v6.6.0 or newer.")));
 
     let with: Vec<String> = BUNDLED_V7_1.iter().map(|s| s.to_string()).collect();
     assert!(fork_issues(&validate_config_for(&config, Some(&with))).is_empty());
@@ -163,10 +161,8 @@ fn auto_ppm_voting_keys_need_fork_v7_3() {
             (Severity::Warning, "$.devices[0].auto_ppm_deadband_hz".to_string()),
         ]
     );
-    assert!(
-        result.warnings.iter().any(|i| i.message.starts_with("Needs jschmall RTLSDR-Airband fork v7.3.0 or newer.")
-            && i.message.contains("the deadband stays at 0.75 ppm"))
-    );
+    assert!(result.warnings.iter().any(|i| i.message.starts_with("This setting needs fork v7.3.0 or newer.")
+        && i.message.contains("It ignores errors that are smaller than 0.75 ppm.")));
 
     let v7_3: Vec<String> = v7_2.into_iter().chain(std::iter::once("auto_ppm_voting".to_string())).collect();
     assert_eq!(fork_issues(&validate_config_for(&config, Some(&v7_3))), []);
@@ -179,10 +175,8 @@ fn buffer_size_needs_fork_v7_2() {
     let v7_1: Vec<String> = BUNDLED_V7_1.iter().map(|s| s.to_string()).collect();
     let result = validate_config_for(&config, Some(&v7_1));
     assert_eq!(fork_issues(&result), [(Severity::Warning, "$.devices[0].buffer_size".to_string())]);
-    assert!(
-        result.warnings.iter().any(|i| i.message.starts_with("Needs jschmall RTLSDR-Airband fork v7.2.0 or newer.")
-            && i.message.contains("USB transfers stay at 320000 bytes"))
-    );
+    assert!(result.warnings.iter().any(|i| i.message.starts_with("This setting needs fork v7.2.0 or newer.")
+        && i.message.contains("Each USB transfer is 320000 bytes.")));
 
     let mut v7_2 = v7_1.clone();
     v7_2.push("usb_chunk_sizing".into());
@@ -199,10 +193,8 @@ fn fm_demod_needs_a_build_that_lists_it() {
     let expected = [(Severity::Warning, "$.fm_demod".to_string())];
     let result = validate_config_for(&config, Some(&without));
     assert_eq!(fork_issues(&result), expected);
-    assert!(
-        result.warnings.iter().any(|i| i.message.starts_with("Needs jschmall RTLSDR-Airband fork v7.5.0 or newer")
-            && i.message.contains("NFM channels keep the default demodulator"))
-    );
+    assert!(result.warnings.iter().any(|i| i.message.starts_with("This setting needs fork v7.5.0 or newer")
+        && i.message.contains("NFM channels use the default demodulator.")));
     assert_eq!(fork_issues(&validate_config_for(&config, Some(&[]))), expected, "stock");
 
     let with: Vec<String> = without.into_iter().chain(std::iter::once("fm_demod".to_string())).collect();

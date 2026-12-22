@@ -34,7 +34,7 @@ impl Gate<'_> {
             self.issues.warning(
                 CODE,
                 path,
-                format!("{needs} This instance's rtl_airband ignores it, so {consequence}."),
+                format!("{needs} The rtl_airband version of this instance ignores it. {consequence}"),
             );
         }
     }
@@ -47,7 +47,7 @@ impl Gate<'_> {
                 CODE,
                 path,
                 format!(
-                    "Needs the jschmall RTLSDR-Airband fork. This instance's rtl_airband ignores it, so {consequence}."
+                    "This setting needs the jschmall RTLSDR-Airband fork. The rtl_airband version of this instance ignores it. {consequence}"
                 ),
             );
         }
@@ -58,23 +58,23 @@ pub fn check(config: &RtlAirbandConfig, features: &[String], issues: &mut Issues
     let mut g = Gate { features, issues };
 
     if config.control_socket_path.is_some() {
-        g.ignored("control_socket", "$.control_socket_path".into(), "changes can't be applied live");
+        g.ignored("control_socket", "$.control_socket_path".into(), "Each change needs a restart.");
     }
     if config.stats_http_address.is_some() {
-        g.ignored("stats_http", "$.stats_http_address".into(), "there's no stats HTTP endpoint");
+        g.ignored("stats_http", "$.stats_http_address".into(), "The statistics are not available through HTTP.");
     }
     if config.stats_http_port.is_some() {
-        g.ignored("stats_http", "$.stats_http_port".into(), "there's no stats HTTP endpoint");
+        g.ignored("stats_http", "$.stats_http_port".into(), "The statistics are not available through HTTP.");
     }
     if config.rdio_scanner_queue_depth.is_some() {
-        g.ignored("rdio_scanner", "$.rdio_scanner_queue_depth".into(), "nothing is uploaded");
+        g.ignored("rdio_scanner", "$.rdio_scanner_queue_depth".into(), "There are no uploads.");
     }
     if config.fm_demod.is_some() {
         g.ignored_needs(
             "fm_demod",
-            "Needs jschmall RTLSDR-Airband fork v7.5.0 or newer, built with NFM.",
+            "This setting needs fork v7.5.0 or newer, with NFM.",
             "$.fm_demod".into(),
-            "NFM channels keep the default demodulator",
+            "NFM channels use the default demodulator.",
         );
     }
 
@@ -83,60 +83,52 @@ pub fn check(config: &RtlAirbandConfig, features: &[String], issues: &mut Issues
         if is_fork_build && device.disable != Some(true) {
             let ty = device.device_type.as_str();
             let missing_driver = match ty {
-                "mirisdr" if g.missing("mirisdr") => Some(
-                    "built without the mirisdr driver (upstream v7.0.0 and fork v7.1.0 removed it), so it won't start with this device. Use an older rtl_airband build for Mirics dongles",
-                ),
-                "soapysdr" if g.missing("soapysdr") => Some(
-                    "built without SoapySDR (the bundled build has it turned off), so it won't start with this device. Build rtl_airband with SoapySDR for this device",
-                ),
+                "mirisdr" if g.missing("mirisdr") => Some("mirisdr"),
+                "soapysdr" if g.missing("soapysdr") => Some("soapysdr"),
                 _ => None,
             };
-            if let Some(why) = missing_driver {
+            if let Some(driver) = missing_driver {
                 g.issues.error(
                     "device-driver-not-built",
                     format!("$.devices[{di}]"),
-                    format!("This instance's rtl_airband was {why}."),
+                    format!("The rtl_airband version of this instance does not have the {driver} driver. It cannot start with this device."),
                 );
             }
         }
         if device.auto_ppm.is_some() {
             g.ignored_needs(
                 "auto_ppm",
-                "Needs jschmall RTLSDR-Airband fork v6.6.0 or newer.",
+                "This setting needs fork v6.6.0 or newer.",
                 format!("$.devices[{di}].auto_ppm"),
-                "correction stays where it's set",
+                "The correction does not change.",
             );
         }
         if device.auto_ppm_min_voters.is_some() {
             g.ignored_needs(
                 "auto_ppm_voting",
-                "Needs jschmall RTLSDR-Airband fork v7.3.0 or newer.",
+                "This setting needs fork v7.3.0 or newer.",
                 format!("$.devices[{di}].auto_ppm_min_voters"),
-                "a single channel can still move the correction",
+                "One channel can change the correction.",
             );
         }
         if device.auto_ppm_deadband_hz.is_some() {
             g.ignored_needs(
                 "auto_ppm_voting",
-                "Needs jschmall RTLSDR-Airband fork v7.3.0 or newer.",
+                "This setting needs fork v7.3.0 or newer.",
                 format!("$.devices[{di}].auto_ppm_deadband_hz"),
-                "the deadband stays at 0.75 ppm",
+                "It ignores errors that are smaller than 0.75 ppm.",
             );
         }
         if device.buffer_size.is_some() {
             g.ignored_needs(
                 "usb_chunk_sizing",
-                "Needs jschmall RTLSDR-Airband fork v7.2.0 or newer.",
+                "This setting needs fork v7.2.0 or newer.",
                 format!("$.devices[{di}].buffer_size"),
-                "USB transfers stay at 320000 bytes",
+                "Each USB transfer is 320000 bytes.",
             );
         }
         if device.reserve_channels.is_some() {
-            g.ignored(
-                "reserve",
-                format!("$.devices[{di}].reserve_channels"),
-                "adding a channel always needs a restart",
-            );
+            g.ignored("reserve", format!("$.devices[{di}].reserve_channels"), "A new channel always needs a restart.");
         }
         for (ci, channel) in device.channels.iter().enumerate() {
             let enabled = match channel {
@@ -147,7 +139,7 @@ pub fn check(config: &RtlAirbandConfig, features: &[String], issues: &mut Issues
                 g.ignored(
                     "control_socket",
                     format!("$.devices[{di}].channels[{ci}].enabled"),
-                    "this channel runs anyway (use disable = true)",
+                    "This channel is on. To stop it, set it to Off.",
                 );
             }
         }
@@ -157,17 +149,17 @@ pub fn check(config: &RtlAirbandConfig, features: &[String], issues: &mut Issues
             g.ignored(
                 "control_socket",
                 format!("$.mixers[{mi}].enabled"),
-                "this mixer runs anyway (use disable = true)",
+                "This mixer is on. To stop it, set it to Off.",
             );
         }
         if mixer.reserve_inputs.is_some() {
-            g.ignored("reserve", format!("$.mixers[{mi}].reserve_inputs"), "adding an input always needs a restart");
+            g.ignored("reserve", format!("$.mixers[{mi}].reserve_inputs"), "A new input always needs a restart.");
         }
         if mixer.remote_inputs.as_ref().is_some_and(|r| !r.is_empty()) {
             g.ignored(
                 "mixer_remote",
                 format!("$.mixers[{mi}].remote_inputs"),
-                "nothing is received from other instances",
+                "The mixer does not receive audio from other instances.",
             );
         }
     }
@@ -179,34 +171,34 @@ pub fn check(config: &RtlAirbandConfig, features: &[String], issues: &mut Issues
                 Output::MixerRemote(o) if o.disable != Some(true) && g.missing("mixer_remote") => g.issues.error(
                     CODE,
                     path,
-                    "Needs the jschmall RTLSDR-Airband fork. This instance's rtl_airband won't start with a mixer_remote output: remove it or set disable = true.",
+                    "A mixer_remote output needs the jschmall RTLSDR-Airband fork. The rtl_airband version of this instance cannot start with it. Remove the output or set it to Off.",
                 ),
                 Output::File(o) => {
                     if o.rdio_scanner.is_some() {
-                        g.ignored("rdio_scanner", format!("{path}.rdio_scanner"), "nothing is uploaded");
+                        g.ignored("rdio_scanner", format!("{path}.rdio_scanner"), "There are no uploads.");
                     }
                     if o.post_write_script.is_some() {
-                        g.ignored("post_write_script", format!("{path}.post_write_script"), "it never runs");
+                        g.ignored("post_write_script", format!("{path}.post_write_script"), "The script does not run.");
                     }
                     if o.min_rx_seconds.is_some() {
-                        g.ignored("post_write_script", format!("{path}.min_rx_seconds"), "short recordings are kept");
+                        g.ignored("post_write_script", format!("{path}.min_rx_seconds"), "It keeps short recordings.");
                     }
                 }
                 Output::Icecast(o) if o.send_tx_tags.is_some() || o.tx_tag_idle_text.is_some() => {
                     if o.send_tx_tags.is_some() {
-                        g.ignored("send_tx_tags", format!("{path}.send_tx_tags"), "no Now Playing tags are sent");
+                        g.ignored("send_tx_tags", format!("{path}.send_tx_tags"), "The stream has no title from the channel label.");
                     }
                     if o.tx_tag_idle_text.is_some() {
                         g.ignored_needs(
                             "tx_tag_idle_text",
-                            "Needs jschmall RTLSDR-Airband fork v7.7.0 or newer.",
+                            "This setting needs fork v7.7.0 or newer.",
                             format!("{path}.tx_tag_idle_text"),
-                            "the title is cleared between transmissions instead",
+                            "The title is empty between transmissions.",
                         );
                     }
                 }
                 Output::UdpStream(o) if o.bit_depth.is_some() => {
-                    g.ignored("fork", format!("{path}.bit_depth"), "the stream uses the default sample format");
+                    g.ignored("fork", format!("{path}.bit_depth"), "The stream uses the default sample format.");
                 }
                 _ => {}
             }
