@@ -28,12 +28,12 @@ export function buildChannelTargets(devices: Device[]): ChannelTarget[] {
     if (device.mode === "scan") {
       const scanChannel = device.channels.find(isScanChannel);
       if (!scanChannel) return;
-      targets.push({ deviceIndex, channelIndex: 0, label: `Scan channel (Device ${deviceIndex} — ${device.type})` });
+      targets.push({ deviceIndex, channelIndex: 0, label: `Scan channel (Device ${deviceIndex}: ${device.type})` });
       return;
     }
     device.channels.forEach((channel, channelIndex) => {
       if (!isMultichannelChannel(channel)) return;
-      const freqLabel = `${(channel.freq / 1e6).toFixed(4)} MHz${channel.label ? ` — ${channel.label}` : ""}`;
+      const freqLabel = `${(channel.freq / 1e6).toFixed(4)} MHz${channel.label ? `: ${channel.label}` : ""}`;
       targets.push({ deviceIndex, channelIndex, label: `${freqLabel} (Device ${deviceIndex})` });
     });
   });

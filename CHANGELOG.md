@@ -5,6 +5,31 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project doesn't publish to a registry, so versions are tracked via git tags
 (`vX.Y.Z`) rather than npm releases. Versions before 0.3.0 predate this file.
 
+## [0.6.80] - 2026-12-22
+
+### Changed
+
+- **Merged the `editor-cleanup` branch into `master` (0.6.79).** The instance editor is
+  simpler. See that entry for details.
+
+## [0.6.79] - 2026-12-22
+
+### Changed
+
+- **A simpler instance editor.** The common settings are in view, and the others are
+  under *Advanced*, which shows how many have a value. Click an error to open it.
+- **One state for each row.** *On*, *Off* and *Standby* replace the *Disable* and
+  *Enabled* checkboxes. *Off* sets `disable`; *Standby* sets `enabled = false`
+  (channels and mixers, with a build that has the control socket). The config keys
+  are the same.
+- *Duplicate*, *Copy to channel* and *Remove* are in a ⋯ menu on each row, also on
+  a wide screen. *Rename* and *Delete* are in a ⋯ menu beside *Restart*.
+- *Devices* and *Mixers* are first on the page. *Instance settings* is closed at
+  first, and *Service account* opens by itself only if it needs attention.
+- Labels are shorter. The defaults are in the empty fields, not in the labels.
+- The labels, help text and messages of the editor follow ASD-STE100. Validation
+  messages, which come from the server, have not changed.
+
 ## [0.6.78] - 2026-12-22
 
 ### Changed

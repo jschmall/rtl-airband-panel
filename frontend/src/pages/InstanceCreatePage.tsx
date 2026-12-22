@@ -36,7 +36,7 @@ export function InstanceCreatePage() {
             severity: "error",
             code: "request-failed",
             path: "$",
-            message: err instanceof ApiError ? err.message : "Create failed",
+            message: err instanceof ApiError ? err.message : "The panel could not create the instance.",
           },
         ]);
       }
@@ -50,11 +50,11 @@ export function InstanceCreatePage() {
       <h1 className="text-xl font-semibold text-slate-100">New instance</h1>
 
       <div className="max-w-sm rounded-lg border border-slate-700 bg-slate-900/60 p-4">
-        <Field label="Instance name (used for the .conf file and systemd unit)">
+        <Field label="Instance name">
           <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} placeholder="rtl_151780" />
         </Field>
         {name.length > 0 && !nameValid && (
-          <p className="mt-1 text-xs text-red-400">Only letters, digits, underscore, and hyphen (max 64 chars).</p>
+          <p className="mt-1 text-xs text-red-400">Use only letters, numbers, underscores and hyphens. The maximum length is 64 characters.</p>
         )}
       </div>
 

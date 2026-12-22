@@ -9,15 +9,14 @@ export function AirbandBanner({ build }: { build: AirbandBuild | null }) {
     return (
       <div className="rounded border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-300" role="status">
         <p className="font-medium">
-          This instance runs a stock rtl_airband{build.version ? ` (${build.version})` : ""}, not the{" "}
+          This instance uses the standard rtl_airband{build.version ? ` (${build.version})` : ""}, not the{" "}
           <a href={FORK_URL} target="_blank" rel="noreferrer" className="underline">
             jschmall fork
           </a>
           .
         </p>
         <p className="mt-1 text-amber-200/90">
-          The basics work. Fork-only features are limited: saving restarts the instance instead of applying live, the Hardware page has no live
-          readings, and fork-only settings are ignored or refused. To use them, point this instance at the fork (the panel's release bundles it).
+          Each change needs a restart. The Hardware page has no live data for this instance, and some settings have no effect.
         </p>
         <p className="mt-1 font-mono text-xs text-amber-200/70">{build.binary}</p>
       </div>
@@ -27,9 +26,9 @@ export function AirbandBanner({ build }: { build: AirbandBuild | null }) {
     <div className="rounded border border-slate-600 bg-slate-800/50 p-3 text-sm text-slate-300" role="status">
       <p>
         {build.basis === "not-runnable"
-          ? `Couldn't run ${build.binary} to see which rtl_airband this instance uses.`
-          : `Couldn't tell whether ${build.binary}${build.version ? ` (${build.version})` : ""} is the jschmall fork.`}{" "}
-        Fork-only features stay available, but may not work if it isn't.
+          ? `The panel could not run ${build.binary} to find its version.`
+          : `The panel does not know if ${build.binary}${build.version ? ` (${build.version})` : ""} is the jschmall fork.`}{" "}
+        All settings are available, but some can have no effect.
       </p>
     </div>
   );

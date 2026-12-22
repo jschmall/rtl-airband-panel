@@ -81,7 +81,7 @@ describe("InstanceEditPage Apply live button", () => {
 
   it("is hidden on a stock rtl_airband, which has no control socket", async () => {
     setup({ build: STOCK });
-    await screen.findAllByText(/stock/);
+    await screen.findAllByText(/standard rtl_airband/);
     expect(screen.queryByRole("button", { name: "Apply live" })).not.toBeInTheDocument();
   });
 
@@ -89,7 +89,7 @@ describe("InstanceEditPage Apply live button", () => {
     setup();
     vi.mocked(window.confirm).mockReturnValue(false);
     await clickApplyLive();
-    expect(window.confirm).toHaveBeenCalledWith(expect.stringMatching(/^Apply changes to 'tower' live\?.*always require a restart/));
+    expect(window.confirm).toHaveBeenCalledWith(expect.stringMatching(/^Save the config and apply it to 'tower' without a restart\?/));
     expect(api.applyConfigLive).not.toHaveBeenCalled();
   });
 });
@@ -99,7 +99,7 @@ describe("InstanceEditPage Apply live result", () => {
     setup();
     api.applyConfigLive.mockResolvedValue(applyResult({ attempted: true, applied: ["device[0]: gain -> 33"], skippedRequiresRestart: [] }));
     await clickApplyLive();
-    expect(await screen.findByText(`Applied live to ${NAME}.service — nothing left pending.`)).toBeInTheDocument();
+    expect(await screen.findByText(`All the changes are active in ${NAME}.`)).toBeInTheDocument();
     expect(api.applyConfigLive).toHaveBeenCalledWith(NAME, expect.objectContaining({ control_socket_path: expect.any(String) }), { ifMatch: "v1" });
   });
 
@@ -109,8 +109,8 @@ describe("InstanceEditPage Apply live result", () => {
       applyResult({ attempted: true, applied: ["device[0]: gain -> 33"], skippedRequiresRestart: ["device count changed (1 -> 2)"] })
     );
     await clickApplyLive();
-    expect(await screen.findByText(`Applied 1 change live to ${NAME}.service.`)).toBeInTheDocument();
-    expect(screen.getByText("1 still needs a restart:")).toBeInTheDocument();
+    expect(await screen.findByText(`1 change is active in ${NAME}.`)).toBeInTheDocument();
+    expect(screen.getByText("1 change needs a restart:")).toBeInTheDocument();
     expect(screen.getByText("device count changed (1 -> 2)")).toBeInTheDocument();
     expect(screen.getByText("device[0]: gain -> 33")).toBeInTheDocument();
   });
@@ -122,7 +122,7 @@ describe("InstanceEditPage Apply live result", () => {
     setup();
     api.applyConfigLive.mockResolvedValue(applyResult({ attempted: false, reason, detail }));
     await clickApplyLive();
-    expect(await screen.findByText(`Couldn't apply live (${detail}). The config was saved to disk`, { exact: false })).toBeInTheDocument();
+    expect(await screen.findByText(`The config is saved, but the panel could not apply the changes (${detail}).`, { exact: false })).toBeInTheDocument();
   });
 });
 
@@ -145,22 +145,22 @@ describe("InstanceEditPage correction prefill (Hardware page's Save to config)",
 
   it("puts the correction into the draft, unsaved, and says so", async () => {
     open("device=0&correction=-4");
-    expect(await screen.findByText(/Correction for device 0 set to -4 ppm \(was 1\)/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/^Correction \(ppm/)).toHaveValue(-4);
+    expect(await screen.findByText(/The correction of device 0 is now -4 ppm. The value before was 1 ppm./)).toBeInTheDocument();
+    expect(await screen.findByLabelText(/^Correction \(ppm/)).toHaveValue(-4);
   });
 
   it("drops the notice once the change is applied", async () => {
     open("device=0&correction=-4");
-    expect(await screen.findByText(/set to -4 ppm/)).toBeInTheDocument();
+    expect(await screen.findByText(/is now -4 ppm/)).toBeInTheDocument();
     api.applyConfigLive.mockResolvedValue(applyResult({ attempted: true, applied: ["device[0]: correction -> -4"], skippedRequiresRestart: [] }));
     await clickApplyLive();
-    expect(await screen.findByText(`Applied live to ${NAME}.service — nothing left pending.`)).toBeInTheDocument();
-    expect(screen.queryByText(/set to -4 ppm/)).not.toBeInTheDocument();
+    expect(await screen.findByText(`All the changes are active in ${NAME}.`)).toBeInTheDocument();
+    expect(screen.queryByText(/is now -4 ppm/)).not.toBeInTheDocument();
   });
 
   it("ignores a non-integer value", async () => {
     open("device=0&correction=abc");
     expect(await screen.findByLabelText(/^Correction \(ppm/)).toHaveValue(1);
-    expect(screen.queryByText(/from the Hardware page/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/is now -4 ppm/)).not.toBeInTheDocument();
   });
 });

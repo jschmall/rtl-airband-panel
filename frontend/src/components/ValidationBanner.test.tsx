@@ -19,7 +19,7 @@ describe("ValidationBanner fix hints", () => {
     render(<ValidationBanner errors={[issue("fft-bin-collision")]} config={config} onJumpTo={() => {}} />);
     const hint = ISSUE_HINTS["fft-bin-collision"]!;
 
-    const button = screen.getByRole("button", { name: "How to fix" });
+    const button = screen.getByRole("button", { name: "How to correct this" });
     expect(button).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByText(hint.detail)).not.toBeInTheDocument();
 
@@ -28,10 +28,10 @@ describe("ValidationBanner fix hints", () => {
     expect(screen.getByRole("tooltip")).toBeVisible();
 
     await user.click(button);
-    expect(screen.getByRole("button", { name: "Hide how to fix" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: "Hide the correction" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText(hint.detail)).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Hide how to fix" }));
+    await user.click(screen.getByRole("button", { name: "Hide the correction" }));
     expect(screen.queryByText(hint.detail)).not.toBeInTheDocument();
   });
 
@@ -44,7 +44,7 @@ describe("ValidationBanner fix hints", () => {
         onJumpTo={() => {}}
       />
     );
-    const [first] = screen.getAllByRole("button", { name: "How to fix" });
+    const [first] = screen.getAllByRole("button", { name: "How to correct this" });
     await user.click(first!);
     expect(screen.getByText(ISSUE_HINTS["squelch-deprecated"]!.detail)).toBeInTheDocument();
     expect(screen.queryByText(ISSUE_HINTS["scan-list-too-long"]!.detail)).not.toBeInTheDocument();
@@ -55,6 +55,6 @@ describe("ValidationBanner fix hints", () => {
       <ValidationBanner errors={[issue("request-failed"), issue("constructor")]} config={config} onJumpTo={() => {}} />
     );
     expect(screen.getByText("message for request-failed")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "How to fix" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "How to correct this" })).not.toBeInTheDocument();
   });
 });

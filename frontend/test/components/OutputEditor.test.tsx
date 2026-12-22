@@ -32,26 +32,28 @@ describe("OutputEditor type-switch value memory", () => {
     render(<Harness />);
 
     // The output card starts collapsed.
-    await user.click(screen.getByRole("button", { name: /Output — pulse/ }));
+    await user.click(screen.getByRole("button", { name: /^Output: pulse/ }));
 
-    const serverInput = screen.getByLabelText(/Server \(optional/);
+    await user.click(screen.getByRole("button", { name: /^Advanced/ }));
+    const serverInput = screen.getByLabelText(/^Server/);
     await user.type(serverInput, "pulse.example.com");
     expect(serverInput).toHaveValue("pulse.example.com");
 
     await user.selectOptions(screen.getByLabelText("Output type"), "icecast");
-    expect(screen.queryByLabelText(/Server \(optional/)).not.toBeInTheDocument();
     expect(screen.getByLabelText(/Server/)).toHaveValue("");
 
     await user.selectOptions(screen.getByLabelText("Output type"), "pulse");
-    expect(screen.getByLabelText(/Server \(optional/)).toHaveValue("pulse.example.com");
+    await user.click(screen.getByRole("button", { name: /^Advanced *\(1 set\)/ }));
+    expect(screen.getByLabelText(/^Server/)).toHaveValue("pulse.example.com");
   });
 
   it("does not carry a value over to a type that's never been visited before", async () => {
     const user = userEvent.setup();
     render(<Harness />);
 
-    await user.click(screen.getByRole("button", { name: /Output — pulse/ }));
-    await user.type(screen.getByLabelText(/Server \(optional/), "pulse.example.com");
+    await user.click(screen.getByRole("button", { name: /^Output: pulse/ }));
+    await user.click(screen.getByRole("button", { name: /^Advanced/ }));
+    await user.type(screen.getByLabelText(/^Server/), "pulse.example.com");
 
     // First-ever visit to icecast should start from defaults, not from pulse's value.
     await user.selectOptions(screen.getByLabelText("Output type"), "icecast");
@@ -67,10 +69,10 @@ describe("OutputEditor type-switch value memory", () => {
     const user = userEvent.setup();
     render(<Harness />);
 
-    await user.click(screen.getByRole("button", { name: /Output — pulse/ }));
+    await user.click(screen.getByRole("button", { name: /^Output: pulse/ }));
     await user.selectOptions(screen.getByLabelText("Output type"), "icecast");
 
-    expect(screen.getByRole("button", { name: /Output — icecast/ })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: /^Output: icecast/ })).toHaveAttribute("aria-expanded", "true");
   });
 });
 
@@ -87,7 +89,7 @@ describe("OutputEditor copy to channel", () => {
     const output = defaultPulseOutput();
     const targets: ChannelTarget[] = [
       { deviceIndex: 0, channelIndex: 1, label: "100.1000 MHz (Device 0)" },
-      { deviceIndex: 1, channelIndex: 0, label: "Scan channel (Device 1 — rtlsdr)" },
+      { deviceIndex: 1, channelIndex: 0, label: "Scan channel (Device 1: rtlsdr)" },
     ];
     const onCopyOutputToChannel = vi.fn();
     render(
@@ -103,13 +105,14 @@ describe("OutputEditor copy to channel", () => {
       />
     );
 
+    await user.click(screen.getByRole("button", { name: "Actions for pulse output" }));
     await user.click(screen.getByRole("button", { name: /Copy to channel/ }));
-    await user.selectOptions(screen.getByRole("combobox"), "Scan channel (Device 1 — rtlsdr)");
+    await user.selectOptions(screen.getByRole("combobox", { name: /channel/i }), "Scan channel (Device 1: rtlsdr)");
     await user.click(screen.getByRole("button", { name: "Copy" }));
 
     expect(onCopyOutputToChannel).toHaveBeenCalledTimes(1);
     expect(onCopyOutputToChannel).toHaveBeenCalledWith(output, targets[1]);
-    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: /channel/i })).not.toBeInTheDocument();
   });
 
   it("closes the picker without copying on Cancel", async () => {
@@ -129,10 +132,11 @@ describe("OutputEditor copy to channel", () => {
       />
     );
 
+    await user.click(screen.getByRole("button", { name: "Actions for pulse output" }));
     await user.click(screen.getByRole("button", { name: /Copy to channel/ }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
     expect(onCopyOutputToChannel).not.toHaveBeenCalled();
-    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: /channel/i })).not.toBeInTheDocument();
   });
 });

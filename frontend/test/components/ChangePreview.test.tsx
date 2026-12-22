@@ -11,7 +11,7 @@ function plan(overrides: Partial<PlanReport> = {}): PlanReport {
 describe("ChangePreview", () => {
   it("summarizes a live-appliable change and lists it on demand", async () => {
     render(<ChangePreview plan={plan({ live: ["device[0]: gain -> 31"] })} />);
-    expect(screen.getByText("Can be applied live, without a restart")).toBeInTheDocument();
+    expect(screen.getByText("You can apply these changes without a restart")).toBeInTheDocument();
     expect(screen.queryByText("device[0]: gain -> 31")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { expanded: false }));
     expect(screen.getByText("device[0]: gain -> 31")).toBeInTheDocument();
@@ -23,8 +23,8 @@ describe("ChangePreview", () => {
         plan={plan({ method: "restart", restart: ["localtime changed"], interrupts: ["device[0]: channel[2] is torn down"] })}
       />
     );
-    expect(screen.getByText("Needs a restart to take effect")).toBeInTheDocument();
-    expect(screen.getByText(/briefly interrupts audio/)).toBeInTheDocument();
+    expect(screen.getByText("These changes need a restart")).toBeInTheDocument();
+    expect(screen.getByText(/the audio stops for a moment/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button"));
     expect(screen.getByText("localtime changed")).toBeInTheDocument();
     expect(screen.getByText("device[0]: channel[2] is torn down")).toBeInTheDocument();
@@ -32,13 +32,13 @@ describe("ChangePreview", () => {
 
   it("has nothing to expand when the running process is already up to date", () => {
     render(<ChangePreview plan={plan({ method: "no_change" })} />);
-    expect(screen.getByText("The running process already has this configuration")).toBeInTheDocument();
+    expect(screen.getByText("These settings are active now")).toBeInTheDocument();
     expect(screen.getByRole("button")).toBeDisabled();
   });
 
   it("explains an assumed baseline", async () => {
     render(<ChangePreview plan={plan({ method: "no_change", baselineKnown: false })} />);
     await userEvent.click(screen.getByRole("button"));
-    expect(screen.getByText(/wasn't started by the panel/)).toBeInTheDocument();
+    expect(screen.getByText(/The panel did not start this instance/)).toBeInTheDocument();
   });
 });

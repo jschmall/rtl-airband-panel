@@ -10,6 +10,8 @@ import type {
   RdioScannerConfig,
   UdpStreamOutput,
 } from "../types/config.js";
+import { Advanced } from "./Advanced.js";
+import { StateSelect } from "./StateSelect.js";
 import { BoolField, Field } from "./Field.js";
 import { useForkFeature } from "../state/AirbandBuildContext.js";
 import { Collapsible } from "./Collapsible.js";
@@ -64,6 +66,20 @@ const OUTPUT_TYPE_DEFAULTS: Record<Output["type"], () => Output> = {
   mixer_remote: defaultMixerRemoteOutput,
 };
 
+const ADVANCED_PULSE = ["server", "name", "stream_name"] as const;
+
+const ADVANCED_FILE = ["min_rx_seconds", "split_tx_drop_shorter_than", "post_write_script"] as const;
+
+const ADVANCED_RDIO = ["system_id", "system_label", "talkgroup_label", "talkgroup_tag", "talkgroup_group", "source_id", "timeout_ms", "max_retries"] as const;
+
+const ADVANCED_ICECAST = ["genre", "description", "tls"] as const;
+
+/** Where the output is in the config, for the advanced settings to open on a jump. */
+interface Jumpable {
+  pathPrefix: string;
+  jumpTarget?: { path: string; nonce: number } | null;
+}
+
 export const OutputEditor = memo(function OutputEditor({
   output,
   outputIndex,
@@ -82,15 +98,15 @@ export const OutputEditor = memo(function OutputEditor({
   const mixerRemoteOk = useForkFeature("mixer_remote");
   const openSignal = jumpTarget && pathStartsWith(jumpTarget.path, pathPrefix) ? jumpTarget.nonce : undefined;
   const revealField = onRevealSecret ? (suffix: string) => () => onRevealSecret(`${pathPrefix}.${suffix}`) : undefined;
+  const jump = { pathPrefix, jumpTarget };
   const hasCopyTargets = channelTargets !== undefined && channelTargets.length > 0;
   const [copyOpen, setCopyOpen] = useState(false);
   const [copyTargetKey, setCopyTargetKey] = useState<string>(() => (channelTargets?.[0] ? channelTargetKey(channelTargets[0]) : ""));
   const copyActionsRef = useRef<HTMLDivElement>(null);
-  const copyTriggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLButtonElement>(null);
   const compact = useCompact();
-  // On a compact screen "Copy to channel…" is in the ⋯ menu, gone once that closes.
-  const focusCopyTrigger = () => (copyTriggerRef.current ?? menuRef.current)?.focus();
+  // "Copy to channel…" is in the ⋯ menu, gone once that closes.
+  const focusCopyTrigger = () => menuRef.current?.focus();
 
   // Standard popover conventions: Escape closes and returns
   // focus to the trigger (otherwise a keyboard user closing this loses their place),
@@ -156,26 +172,23 @@ export const OutputEditor = memo(function OutputEditor({
       titleClassName="text-sm font-medium text-slate-200"
       title={
         <>
-          Output — {output.type}
-          <OffBadge disable={output.disable} />
+          Output: {output.type}
+          <OffBadge item={output} />
         </>
       }
       headerActions={
         // "contents": the copy row below is then its own full-width line under the header.
         <div ref={copyActionsRef} className={compact ? "contents" : "flex flex-col gap-2"}>
-          <RowActions label={`${output.type} output`} triggerRef={menuRef}>
-            <BoolField
-              label="Disable"
-              tooltip={OUTPUT_TOOLTIPS.disable}
-              checked={output.disable}
-              onChange={(v) => emitChange({ ...output, disable: v } as Output)}
-            />
+          <RowActions
+            label={`${output.type} output`}
+            triggerRef={menuRef}
+            inline={<StateSelect item={output} onChange={emitChange} label={`${output.type} output`} tooltip={OUTPUT_TOOLTIPS.disable} />}
+          >
             <button type="button" onClick={() => onDuplicate(outputKey)} className={addButtonClass}>
               Duplicate output
             </button>
             {hasCopyTargets && (
               <button
-                ref={copyTriggerRef}
                 type="button"
                 onClick={copyOpen ? handleCancelCopy : handleOpenCopy}
                 aria-haspopup="true"
@@ -188,7 +201,7 @@ export const OutputEditor = memo(function OutputEditor({
             <button
               type="button"
               onClick={() => {
-                if (window.confirm(`Remove ${output.type} output?`)) onRemove(outputKey);
+                if (window.confirm(`Remove the ${output.type} output?`)) onRemove(outputKey);
               }}
               className={removeButtonClass}
             >
@@ -197,7 +210,7 @@ export const OutputEditor = memo(function OutputEditor({
           </RowActions>
           {copyOpen && hasCopyTargets && (
             <div role="group" aria-label="Copy this output to another channel" className="flex basis-full flex-wrap items-center gap-x-3 gap-y-1 lg:basis-auto lg:gap-2">
-              <select className={`${inputClass} w-full lg:w-64`} value={copyTargetKey} onChange={(e) => setCopyTargetKey(e.target.value)}>
+              <select aria-label="Channel that gets the copy" className={`${inputClass} w-full lg:w-64`} value={copyTargetKey} onChange={(e) => setCopyTargetKey(e.target.value)}>
                 {channelTargets.map((target) => (
                   <option key={channelTargetKey(target)} value={channelTargetKey(target)}>
                     {target.label}
@@ -225,16 +238,16 @@ export const OutputEditor = memo(function OutputEditor({
             <option value="udp_stream">udp_stream</option>
             {!excludeMixerType && <option value="mixer">mixer</option>}
             <option value="mixer_remote" disabled={!mixerRemoteOk && output.type !== "mixer_remote"}>
-              {mixerRemoteOk ? "mixer_remote" : "mixer_remote (needs the fork)"}
+              {mixerRemoteOk ? "mixer_remote" : "mixer_remote (not available)"}
             </option>
           </select>
         </Field>
       </div>
 
-      {output.type === "pulse" && <PulseFields output={output} onChange={emitChange} />}
-      {output.type === "file" && <FileFields output={output} onChange={emitChange} onRevealApiKey={revealField?.("rdio_scanner.api_key")} />}
+      {output.type === "pulse" && <PulseFields output={output} onChange={emitChange} {...jump} />}
+      {output.type === "file" && <FileFields output={output} onChange={emitChange} {...jump} onRevealApiKey={revealField?.("rdio_scanner.api_key")} />}
       {output.type === "rawfile" && <RawFileFields output={output} onChange={emitChange} />}
-      {output.type === "icecast" && <IcecastFields output={output} onChange={emitChange} onRevealPassword={revealField?.("password")} />}
+      {output.type === "icecast" && <IcecastFields output={output} onChange={emitChange} {...jump} onRevealPassword={revealField?.("password")} />}
       {output.type === "udp_stream" && <UdpStreamFields output={output} onChange={emitChange} />}
       {output.type === "mixer" && <MixerFields output={output} onChange={emitChange} />}
       {output.type === "mixer_remote" && <MixerRemoteFields output={output} onChange={emitChange} />}
@@ -242,38 +255,46 @@ export const OutputEditor = memo(function OutputEditor({
   );
 });
 
-function PulseFields({ output, onChange }: { output: PulseOutput; onChange: (o: Output) => void }) {
+function PulseFields({ output, onChange, pathPrefix, jumpTarget }: { output: PulseOutput; onChange: (o: Output) => void } & Jumpable) {
   return (
     <div className={responsiveGrid2}>
-      <Field label="Server (optional; PulseAudio default if blank)" tooltip={OUTPUT_TOOLTIPS.pulseServer}>
+      <Field label="Sink" tooltip={OUTPUT_TOOLTIPS.pulseSink}>
         <input
           className={inputClass}
-          value={output.server ?? ""}
-          onChange={(e) => onChange({ ...output, server: e.target.value || undefined })}
-        />
-      </Field>
-      <Field label="Sink (optional; PulseAudio default if blank)" tooltip={OUTPUT_TOOLTIPS.pulseSink}>
-        <input
-          className={inputClass}
+          placeholder="PulseAudio default"
           value={output.sink ?? ""}
           onChange={(e) => onChange({ ...output, sink: e.target.value || undefined })}
         />
       </Field>
-      <Field label="Name (optional, default: rtl_airband)" tooltip={OUTPUT_TOOLTIPS.pulseName}>
-        <input
-          className={inputClass}
-          value={output.name ?? ""}
-          onChange={(e) => onChange({ ...output, name: e.target.value || undefined })}
-        />
-      </Field>
-      <Field label="Stream name (optional; auto-generated from freq if blank)" tooltip={OUTPUT_TOOLTIPS.streamName}>
-        <input
-          className={inputClass}
-          value={output.stream_name ?? ""}
-          onChange={(e) => onChange({ ...output, stream_name: e.target.value || undefined })}
-        />
-      </Field>
-      <BoolField label="Continuous" tooltip={OUTPUT_TOOLTIPS.continuous} checked={output.continuous} onChange={(v) => onChange({ ...output, continuous: v })} />
+      <BoolField label="Send audio continuously" tooltip={OUTPUT_TOOLTIPS.continuous} checked={output.continuous} onChange={(v) => onChange({ ...output, continuous: v })} />
+      <Advanced of={output} keys={ADVANCED_PULSE} pathPrefix={pathPrefix} jumpTarget={jumpTarget}>
+        <div className={responsiveGrid2}>
+          <Field label="Server" tooltip={OUTPUT_TOOLTIPS.pulseServer}>
+            <input
+              className={inputClass}
+              placeholder="PulseAudio default"
+              value={output.server ?? ""}
+              onChange={(e) => onChange({ ...output, server: e.target.value || undefined })}
+            />
+          </Field>
+          <Field label="Application name" tooltip={OUTPUT_TOOLTIPS.pulseName}>
+            <input
+              className={inputClass}
+              placeholder="Default: rtl_airband"
+              value={output.name ?? ""}
+              onChange={(e) => onChange({ ...output, name: e.target.value || undefined })}
+            />
+          </Field>
+          <Field label="Stream name" tooltip={OUTPUT_TOOLTIPS.streamName}>
+            <input
+              className={inputClass}
+              placeholder="Automatic"
+              value={output.stream_name ?? ""}
+              onChange={(e) => onChange({ ...output, stream_name: e.target.value || undefined })}
+            />
+          </Field>
+        </div>
+      </Advanced>
     </div>
   );
 }
@@ -294,12 +315,13 @@ interface FileLikeOutput {
 /** split_tx_drop_shorter_than, shared by FileOutput and RawFileOutput (upstream #580; fork v6.7.0+). */
 function SplitDropField<T extends FileLikeOutput>({ output, onChange }: { output: T; onChange: (o: T) => void }) {
   return (
-    <Field label="Drop recordings shorter than, s (only used if split_on_transmission; blank = global, default 0 = keep all)" tooltip={OUTPUT_TOOLTIPS.splitTxDropShorterThan}>
+    <Field label="Shortest recording to keep (s)" tooltip={OUTPUT_TOOLTIPS.splitTxDropShorterThan}>
       <input
         type="number"
         min="0"
         step="0.1"
         className={inputClass}
+        placeholder="Default: 0"
         value={output.split_tx_drop_shorter_than ?? ""}
         onChange={(e) => onChange({ ...output, split_tx_drop_shorter_than: numberOrUndefined(e.target.value) })}
       />
@@ -314,7 +336,7 @@ function FileLikeTextFields<T extends FileLikeOutput>({ output, onChange }: { ou
       <Field label="Directory" tooltip={OUTPUT_TOOLTIPS.fileDirectory}>
         <input className={inputClass} value={output.directory} onChange={(e) => onChange({ ...output, directory: e.target.value })} />
       </Field>
-      <Field label="Filename template" tooltip={OUTPUT_TOOLTIPS.filenameTemplate}>
+      <Field label="File name" tooltip={OUTPUT_TOOLTIPS.filenameTemplate}>
         <input
           className={inputClass}
           value={output.filename_template}
@@ -331,17 +353,17 @@ function FileLikeTextFields<T extends FileLikeOutput>({ output, onChange }: { ou
 function FileLikeCheckboxFields<T extends FileLikeOutput>({ output, onChange }: { output: T; onChange: (o: T) => void }) {
   return (
     <>
-      <BoolField label="Continuous" tooltip={OUTPUT_TOOLTIPS.continuous} checked={output.continuous} onChange={(v) => onChange({ ...output, continuous: v })} />
+      <BoolField label="Send audio continuously" tooltip={OUTPUT_TOOLTIPS.continuous} checked={output.continuous} onChange={(v) => onChange({ ...output, continuous: v })} />
       <BoolField
-        label="Split on transmission"
+        label="New file for each transmission"
         tooltip={OUTPUT_TOOLTIPS.splitOnTransmission}
         checked={output.split_on_transmission}
         onChange={(v) => onChange({ ...output, split_on_transmission: v })}
       />
-      <BoolField label="Include freq" tooltip={OUTPUT_TOOLTIPS.includeFreq} checked={output.include_freq} onChange={(v) => onChange({ ...output, include_freq: v })} />
-      <BoolField label="Append" tooltip={OUTPUT_TOOLTIPS.append} checked={output.append} onChange={(v) => onChange({ ...output, append: v })} />
+      <BoolField label="Frequency in the file name" tooltip={OUTPUT_TOOLTIPS.includeFreq} checked={output.include_freq} onChange={(v) => onChange({ ...output, include_freq: v })} />
+      <BoolField label="Add to a file that exists" tooltip={OUTPUT_TOOLTIPS.append} checked={output.append} onChange={(v) => onChange({ ...output, append: v })} />
       <BoolField
-        label="Dated subdirectories"
+        label="Folder for each date"
         tooltip={OUTPUT_TOOLTIPS.datedSubdirectories}
         checked={output.dated_subdirectories}
         onChange={(v) => onChange({ ...output, dated_subdirectories: v })}
@@ -354,42 +376,48 @@ function FileFields({
   output,
   onChange,
   onRevealApiKey,
+  pathPrefix,
+  jumpTarget,
 }: {
   output: FileOutput;
   onChange: (o: Output) => void;
   onRevealApiKey?: () => Promise<string>;
-}) {
+} & Jumpable) {
   return (
     <div className={responsiveGrid2}>
       <FileLikeTextFields output={output} onChange={onChange} />
-      <Field
-        label="Min RX seconds (only used if split_on_transmission)"
-        tooltip={OUTPUT_TOOLTIPS.minRxSeconds}
-        requires="post_write_script"
-        hasValue={output.min_rx_seconds !== undefined}
-      >
-        <input
-          type="number"
-          step="0.1"
-          className={inputClass}
-          value={output.min_rx_seconds ?? ""}
-          onChange={(e) => onChange({ ...output, min_rx_seconds: numberOrUndefined(e.target.value) })}
-        />
-      </Field>
-      <SplitDropField output={output} onChange={onChange} />
-      <Field
-        label="Post-write script (optional)"
-        tooltip={OUTPUT_TOOLTIPS.postWriteScript}
-        requires="post_write_script"
-        hasValue={output.post_write_script !== undefined}
-      >
-        <input
-          className={inputClass}
-          value={output.post_write_script ?? ""}
-          onChange={(e) => onChange({ ...output, post_write_script: e.target.value || undefined })}
-        />
-      </Field>
       <FileLikeCheckboxFields output={output} onChange={onChange} />
+      <Advanced of={output} keys={ADVANCED_FILE} pathPrefix={pathPrefix} jumpTarget={jumpTarget}>
+        <div className={responsiveGrid2}>
+          <Field
+            label="Shortest transmission to keep (s)"
+            tooltip={OUTPUT_TOOLTIPS.minRxSeconds}
+            requires="post_write_script"
+            hasValue={output.min_rx_seconds !== undefined}
+          >
+            <input
+              type="number"
+              step="0.1"
+              className={inputClass}
+              value={output.min_rx_seconds ?? ""}
+              onChange={(e) => onChange({ ...output, min_rx_seconds: numberOrUndefined(e.target.value) })}
+            />
+          </Field>
+          <SplitDropField output={output} onChange={onChange} />
+          <Field
+            label="Script after each file"
+            tooltip={OUTPUT_TOOLTIPS.postWriteScript}
+            requires="post_write_script"
+            hasValue={output.post_write_script !== undefined}
+          >
+            <input
+              className={inputClass}
+              value={output.post_write_script ?? ""}
+              onChange={(e) => onChange({ ...output, post_write_script: e.target.value || undefined })}
+            />
+          </Field>
+        </div>
+      </Advanced>
       <div className="col-span-full space-y-2 border-t border-slate-500 pt-1 lg:rounded lg:border lg:border-slate-600 lg:bg-slate-800 lg:p-3">
         <BoolField
           label="Upload to rdio-scanner"
@@ -411,6 +439,8 @@ function FileFields({
             config={output.rdio_scanner}
             onChange={(rdio_scanner) => onChange({ ...output, rdio_scanner })}
             onRevealApiKey={onRevealApiKey}
+            pathPrefix={pathPrefix}
+            jumpTarget={jumpTarget}
           />
         )}
       </div>
@@ -422,11 +452,13 @@ function RdioScannerFields({
   config,
   onChange,
   onRevealApiKey,
+  pathPrefix,
+  jumpTarget,
 }: {
   config: RdioScannerConfig;
   onChange: (c: RdioScannerConfig) => void;
   onRevealApiKey?: () => Promise<string>;
-}) {
+} & Jumpable) {
   return (
     <div className={responsiveGrid2}>
       <Field label="Server" tooltip={OUTPUT_TOOLTIPS.rdioScannerServer}>
@@ -451,66 +483,6 @@ function RdioScannerFields({
           onChange={(e) => onChange({ ...config, talkgroup_id: e.target.value === "" ? 0 : Number(e.target.value) })}
         />
       </Field>
-      <Field label="System ID (optional)" tooltip={OUTPUT_TOOLTIPS.rdioScannerSystemId}>
-        <input
-          type="number"
-          className={inputClass}
-          value={config.system_id ?? ""}
-          onChange={(e) => onChange({ ...config, system_id: numberOrUndefined(e.target.value) })}
-        />
-      </Field>
-      <Field label="System label (optional)" tooltip={OUTPUT_TOOLTIPS.rdioScannerSystemLabel}>
-        <input
-          className={inputClass}
-          value={config.system_label ?? ""}
-          onChange={(e) => onChange({ ...config, system_label: e.target.value || undefined })}
-        />
-      </Field>
-      <Field label="Talkgroup label (optional)" tooltip={OUTPUT_TOOLTIPS.rdioScannerTalkgroupLabel}>
-        <input
-          className={inputClass}
-          value={config.talkgroup_label ?? ""}
-          onChange={(e) => onChange({ ...config, talkgroup_label: e.target.value || undefined })}
-        />
-      </Field>
-      <Field label="Talkgroup tag (optional)" tooltip={OUTPUT_TOOLTIPS.rdioScannerTalkgroupTag}>
-        <input
-          className={inputClass}
-          value={config.talkgroup_tag ?? ""}
-          onChange={(e) => onChange({ ...config, talkgroup_tag: e.target.value || undefined })}
-        />
-      </Field>
-      <Field label="Talkgroup group (optional)" tooltip={OUTPUT_TOOLTIPS.rdioScannerTalkgroupGroup}>
-        <input
-          className={inputClass}
-          value={config.talkgroup_group ?? ""}
-          onChange={(e) => onChange({ ...config, talkgroup_group: e.target.value || undefined })}
-        />
-      </Field>
-      <Field label="Source ID (optional, default 0)" tooltip={OUTPUT_TOOLTIPS.rdioScannerSourceId}>
-        <input
-          type="number"
-          className={inputClass}
-          value={config.source_id ?? ""}
-          onChange={(e) => onChange({ ...config, source_id: numberOrUndefined(e.target.value) })}
-        />
-      </Field>
-      <Field label="Timeout, ms (optional, default 5000)" tooltip={OUTPUT_TOOLTIPS.rdioScannerTimeoutMs}>
-        <input
-          type="number"
-          className={inputClass}
-          value={config.timeout_ms ?? ""}
-          onChange={(e) => onChange({ ...config, timeout_ms: numberOrUndefined(e.target.value) })}
-        />
-      </Field>
-      <Field label="Max retries (optional, default 2)" tooltip={OUTPUT_TOOLTIPS.rdioScannerMaxRetries}>
-        <input
-          type="number"
-          className={inputClass}
-          value={config.max_retries ?? ""}
-          onChange={(e) => onChange({ ...config, max_retries: numberOrUndefined(e.target.value) })}
-        />
-      </Field>
       <BoolField
         label="Use TLS"
         tooltip={OUTPUT_TOOLTIPS.rdioScannerUseTls}
@@ -518,11 +490,78 @@ function RdioScannerFields({
         onChange={(v) => onChange({ ...config, use_tls: v })}
       />
       <BoolField
-        label="Delete local file after upload"
+        label="Delete the file after the upload"
         tooltip={OUTPUT_TOOLTIPS.rdioScannerDeleteAfterUpload}
         checked={config.delete_after_upload}
         onChange={(v) => onChange({ ...config, delete_after_upload: v })}
       />
+      <Advanced of={config} keys={ADVANCED_RDIO} pathPrefix={`${pathPrefix}.rdio_scanner`} jumpTarget={jumpTarget}>
+        <div className={responsiveGrid2}>
+          <Field label="System ID" tooltip={OUTPUT_TOOLTIPS.rdioScannerSystemId}>
+            <input
+              type="number"
+              className={inputClass}
+              value={config.system_id ?? ""}
+              onChange={(e) => onChange({ ...config, system_id: numberOrUndefined(e.target.value) })}
+            />
+          </Field>
+          <Field label="System label" tooltip={OUTPUT_TOOLTIPS.rdioScannerSystemLabel}>
+            <input
+              className={inputClass}
+              value={config.system_label ?? ""}
+              onChange={(e) => onChange({ ...config, system_label: e.target.value || undefined })}
+            />
+          </Field>
+          <Field label="Talkgroup label" tooltip={OUTPUT_TOOLTIPS.rdioScannerTalkgroupLabel}>
+            <input
+              className={inputClass}
+              value={config.talkgroup_label ?? ""}
+              onChange={(e) => onChange({ ...config, talkgroup_label: e.target.value || undefined })}
+            />
+          </Field>
+          <Field label="Talkgroup tag" tooltip={OUTPUT_TOOLTIPS.rdioScannerTalkgroupTag}>
+            <input
+              className={inputClass}
+              value={config.talkgroup_tag ?? ""}
+              onChange={(e) => onChange({ ...config, talkgroup_tag: e.target.value || undefined })}
+            />
+          </Field>
+          <Field label="Talkgroup group" tooltip={OUTPUT_TOOLTIPS.rdioScannerTalkgroupGroup}>
+            <input
+              className={inputClass}
+              value={config.talkgroup_group ?? ""}
+              onChange={(e) => onChange({ ...config, talkgroup_group: e.target.value || undefined })}
+            />
+          </Field>
+          <Field label="Source ID" tooltip={OUTPUT_TOOLTIPS.rdioScannerSourceId}>
+            <input
+              type="number"
+              className={inputClass}
+              placeholder="Default: 0"
+              value={config.source_id ?? ""}
+              onChange={(e) => onChange({ ...config, source_id: numberOrUndefined(e.target.value) })}
+            />
+          </Field>
+          <Field label="Timeout (ms)" tooltip={OUTPUT_TOOLTIPS.rdioScannerTimeoutMs}>
+            <input
+              type="number"
+              className={inputClass}
+              placeholder="Default: 5000"
+              value={config.timeout_ms ?? ""}
+              onChange={(e) => onChange({ ...config, timeout_ms: numberOrUndefined(e.target.value) })}
+            />
+          </Field>
+          <Field label="Maximum number of retries" tooltip={OUTPUT_TOOLTIPS.rdioScannerMaxRetries}>
+            <input
+              type="number"
+              className={inputClass}
+              placeholder="Default: 2"
+              value={config.max_retries ?? ""}
+              onChange={(e) => onChange({ ...config, max_retries: numberOrUndefined(e.target.value) })}
+            />
+          </Field>
+        </div>
+      </Advanced>
     </div>
   );
 }
@@ -544,11 +583,13 @@ function IcecastFields({
   output,
   onChange,
   onRevealPassword,
+  pathPrefix,
+  jumpTarget,
 }: {
   output: IcecastOutput;
   onChange: (o: Output) => void;
   onRevealPassword?: () => Promise<string>;
-}) {
+} & Jumpable) {
   return (
     <div className={responsiveGrid2}>
       <Field label="Server" tooltip={OUTPUT_TOOLTIPS.icecastServer}>
@@ -575,52 +616,23 @@ function IcecastFields({
       <Field label="Password" tooltip={OUTPUT_TOOLTIPS.password}>
         <PasswordInput value={output.password} onChange={(v) => onChange({ ...output, password: v })} onReveal={onRevealPassword} />
       </Field>
-      <Field label="Name (optional)" tooltip={OUTPUT_TOOLTIPS.icecastName}>
+      <Field label="Stream name" tooltip={OUTPUT_TOOLTIPS.icecastName}>
         <input
           className={inputClass}
           value={output.name ?? ""}
           onChange={(e) => onChange({ ...output, name: e.target.value || undefined })}
         />
       </Field>
-      <Field label="Genre (optional)" tooltip={OUTPUT_TOOLTIPS.genre}>
-        <input
-          className={inputClass}
-          value={output.genre ?? ""}
-          onChange={(e) => onChange({ ...output, genre: e.target.value || undefined })}
-        />
-      </Field>
-      <Field label="Description (optional)" tooltip={OUTPUT_TOOLTIPS.description}>
-        <input
-          className={inputClass}
-          value={output.description ?? ""}
-          onChange={(e) => onChange({ ...output, description: e.target.value || undefined })}
-        />
-      </Field>
-      <Field label="TLS (optional; only if built with libshout TLS support)" tooltip={OUTPUT_TOOLTIPS.tls}>
-        <select
-          className={inputClass}
-          value={output.tls ?? ""}
-          onChange={(e) =>
-            onChange({ ...output, tls: (e.target.value || undefined) as IcecastOutput["tls"] })
-          }
-        >
-          {TLS_OPTIONS.map((mode) => (
-            <option key={mode} value={mode}>
-              {mode === "" ? "(default: disabled)" : mode}
-            </option>
-          ))}
-        </select>
-      </Field>
       <div className="flex flex-wrap items-center gap-x-3">
         <BoolField
-          label="Send tx tags"
+          label="Show the channel label as the title"
           tooltip={OUTPUT_TOOLTIPS.sendTxTags}
           requires="send_tx_tags"
           checked={output.send_tx_tags}
           onChange={(v) => onChange({ ...output, send_tx_tags: v })}
         />
         <BoolField
-          label="Send scan freq tags"
+          label="Show the scan frequency as the title"
           tooltip={OUTPUT_TOOLTIPS.sendScanFreqTags}
           checked={output.send_scan_freq_tags}
           onChange={(v) => onChange({ ...output, send_scan_freq_tags: v })}
@@ -629,19 +641,52 @@ function IcecastFields({
       {/* Shown while it means something, or while it has a value that can be cleared. */}
       {(output.send_tx_tags || output.tx_tag_idle_text !== undefined) && (
         <Field
-          label="Title when quiet (optional; blank clears the title)"
+          label="Title between transmissions"
           tooltip={OUTPUT_TOOLTIPS.txTagIdleText}
           requires="tx_tag_idle_text"
           hasValue={output.tx_tag_idle_text !== undefined}
         >
           <input
             className={inputClass}
-            placeholder="e.g. Scanning"
+            placeholder="Empty"
             value={output.tx_tag_idle_text ?? ""}
             onChange={(e) => onChange({ ...output, tx_tag_idle_text: e.target.value || undefined })}
           />
         </Field>
       )}
+      <Advanced of={output} keys={ADVANCED_ICECAST} pathPrefix={pathPrefix} jumpTarget={jumpTarget}>
+        <div className={responsiveGrid2}>
+          <Field label="Genre" tooltip={OUTPUT_TOOLTIPS.genre}>
+            <input
+              className={inputClass}
+              value={output.genre ?? ""}
+              onChange={(e) => onChange({ ...output, genre: e.target.value || undefined })}
+            />
+          </Field>
+          <Field label="Description" tooltip={OUTPUT_TOOLTIPS.description}>
+            <input
+              className={inputClass}
+              value={output.description ?? ""}
+              onChange={(e) => onChange({ ...output, description: e.target.value || undefined })}
+            />
+          </Field>
+          <Field label="TLS" tooltip={OUTPUT_TOOLTIPS.tls}>
+            <select
+              className={inputClass}
+              value={output.tls ?? ""}
+              onChange={(e) =>
+                onChange({ ...output, tls: (e.target.value || undefined) as IcecastOutput["tls"] })
+              }
+            >
+              {TLS_OPTIONS.map((mode) => (
+                <option key={mode} value={mode}>
+                  {mode === "" ? "Default (disabled)" : mode}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+      </Advanced>
     </div>
   );
 }
@@ -656,14 +701,14 @@ function UdpStreamFields({ output, onChange }: { output: UdpStreamOutput; onChan
           onChange={(e) => onChange({ ...output, dest_address: e.target.value })}
         />
       </Field>
-      <Field label="Destination port (number or service name)" tooltip={OUTPUT_TOOLTIPS.destPort}>
+      <Field label="Destination port" tooltip={OUTPUT_TOOLTIPS.destPort}>
         <input
           className={inputClass}
           value={output.dest_port}
           onChange={(e) => onChange({ ...output, dest_port: e.target.value })}
         />
       </Field>
-      <Field label="Bit depth (optional)" tooltip={OUTPUT_TOOLTIPS.bitDepth} requires="fork" hasValue={output.bit_depth != null}>
+      <Field label="Bit depth" tooltip={OUTPUT_TOOLTIPS.bitDepth} requires="fork" hasValue={output.bit_depth != null}>
         <select
           className={inputClass}
           value={output.bit_depth != null ? String(output.bit_depth) : ""}
@@ -673,21 +718,22 @@ function UdpStreamFields({ output, onChange }: { output: UdpStreamOutput; onChan
         >
           {UDP_BIT_DEPTH_OPTIONS.map((depth) => (
             <option key={depth} value={depth}>
-              {depth === "" ? "(default: 32)" : `${depth}-bit`}
+              {depth === "" ? "Default (32-bit)" : `${depth}-bit`}
             </option>
           ))}
         </select>
       </Field>
-      <Field label="Sample rate, Hz (optional, fork build only)" tooltip={OUTPUT_TOOLTIPS.sampleRate}>
+      <Field label="Sample rate (Hz)" tooltip={OUTPUT_TOOLTIPS.sampleRate}>
         <input
           type="number"
           min="1"
           className={inputClass}
+          placeholder="Device setting"
           value={output.sample_rate ?? ""}
           onChange={(e) => onChange({ ...output, sample_rate: numberOrUndefined(e.target.value) })}
         />
       </Field>
-      <BoolField label="Continuous" tooltip={OUTPUT_TOOLTIPS.continuous} checked={output.continuous} onChange={(v) => onChange({ ...output, continuous: v })} />
+      <BoolField label="Send audio continuously" tooltip={OUTPUT_TOOLTIPS.continuous} checked={output.continuous} onChange={(v) => onChange({ ...output, continuous: v })} />
     </div>
   );
 }
@@ -695,25 +741,27 @@ function UdpStreamFields({ output, onChange }: { output: UdpStreamOutput; onChan
 function MixerFields({ output, onChange }: { output: MixerOutput; onChange: (o: Output) => void }) {
   return (
     <div className={responsiveGrid2}>
-      <Field label="Mixer name (must match a top-level mixer definition)" tooltip={OUTPUT_TOOLTIPS.mixerName}>
+      <Field label="Mixer name" tooltip={OUTPUT_TOOLTIPS.mixerName}>
         <input className={inputClass} value={output.name} onChange={(e) => onChange({ ...output, name: e.target.value })} />
       </Field>
-      <Field label="Ampfactor (optional, default 1.0)" tooltip={OUTPUT_TOOLTIPS.mixerAmpfactor}>
+      <Field label="Ampfactor" tooltip={OUTPUT_TOOLTIPS.mixerAmpfactor}>
         <input
           type="number"
           step="0.1"
           className={inputClass}
+          placeholder="Default: 1.0"
           value={output.ampfactor ?? ""}
           onChange={(e) => onChange({ ...output, ampfactor: numberOrUndefined(e.target.value) })}
         />
       </Field>
-      <Field label="Balance (optional, -1.0 to 1.0, default 0.0)" tooltip={OUTPUT_TOOLTIPS.balance}>
+      <Field label="Balance" tooltip={OUTPUT_TOOLTIPS.balance}>
         <input
           type="number"
           step="0.1"
           min="-1"
           max="1"
           className={inputClass}
+          placeholder="Default: 0.0"
           value={output.balance ?? ""}
           onChange={(e) => onChange({ ...output, balance: numberOrUndefined(e.target.value) })}
         />
@@ -725,10 +773,10 @@ function MixerFields({ output, onChange }: { output: MixerOutput; onChange: (o: 
 function MixerRemoteFields({ output, onChange }: { output: MixerRemoteOutput; onChange: (o: Output) => void }) {
   return (
     <div className={responsiveGrid2}>
-      <Field label="Destination path (the receiving mixer's remote_inputs listen path)" tooltip={OUTPUT_TOOLTIPS.mixerRemoteDestPath}>
+      <Field label="Destination socket path" tooltip={OUTPUT_TOOLTIPS.mixerRemoteDestPath}>
         <input className={inputClass} value={output.dest_path} onChange={(e) => onChange({ ...output, dest_path: e.target.value })} />
       </Field>
-      <Field label="Stream ID (must match a remote_inputs entry on the receiver)" tooltip={OUTPUT_TOOLTIPS.mixerRemoteStreamId}>
+      <Field label="Stream ID" tooltip={OUTPUT_TOOLTIPS.mixerRemoteStreamId}>
         <input
           type="number"
           min="0"

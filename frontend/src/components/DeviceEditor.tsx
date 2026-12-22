@@ -16,7 +16,9 @@ import {
 import { DndContext, KeyboardSensor, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { BoolField, Field } from "./Field.js";
+import { Advanced } from "./Advanced.js";
+import { StateSelect } from "./StateSelect.js";
+import { Field } from "./Field.js";
 import { Collapsible } from "./Collapsible.js";
 import { DraftInput } from "./DraftInput.js";
 import { ChannelEditor } from "./ChannelEditor.js";
@@ -49,8 +51,8 @@ function SortableChannelRow({ id, children }: { id: string | number; children: R
         // Compact: laid over the start of the row's own header (which leaves room for it)
         // rather than taking a column of width from everything in the channel.
         className="absolute -left-3 top-2 z-[1] cursor-grab select-none rounded p-3 text-lg leading-none text-slate-500 hover:text-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-500 active:cursor-grabbing lg:static lg:mt-1.5"
-        aria-label="Drag to reorder channel, or focus and use arrow keys"
-        title="Drag to reorder (or focus and use arrow keys)"
+        aria-label="Move the channel. Drag it, or use the arrow keys."
+        title="Drag to move the channel. You can also use the arrow keys."
       >
         ⠿
       </button>
@@ -89,43 +91,22 @@ interface DeviceEditorProps {
 
 const DEVICE_TYPES = ["rtlsdr", "mirisdr", "soapysdr"] as const;
 
+const ADVANCED_DEVICE = ["index", "auto_ppm_interval", "auto_ppm_max_ppm", "auto_ppm_max_step", "auto_ppm_min_voters", "auto_ppm_deadband_hz", "bandwidth", "tau", "reserve_channels", "buffers", "buffer_size", "num_buffers", "channel", "antenna"] as const;
+
 /** auto_ppm's three states: the key absent, or present as true/false. */
 function autoPpmChoice(device: Device): "unset" | "on" | "off" {
   return device.auto_ppm === undefined ? "unset" : device.auto_ppm ? "on" : "off";
 }
 
 /**
- * Automatic PPM correction (fork v6.6.0+, rtlsdr only). "Off, ready" keeps
- * the key as false: the fork only sets a device up for auto_ppm when the key
- * is there at startup, so it can then be turned on live. The parameters only
- * show while the key is present, since rtl_airband ignores them otherwise.
+ * Automatic PPM correction (fork v6.6.0+, rtlsdr only). Standby keeps the key
+ * as false: the fork only sets a device up for auto_ppm when the key is there
+ * at startup, so it can then be turned on live.
  */
-function AutoPpmFields({ device, onChange }: { device: Device; onChange: (d: Device) => void }) {
+function AutoPpmField({ device, onChange }: { device: Device; onChange: (d: Device) => void }) {
   const choice = autoPpmChoice(device);
-  const hasValue = choice !== "unset";
-  const param = (
-    key: "auto_ppm_interval" | "auto_ppm_max_ppm" | "auto_ppm_max_step" | "auto_ppm_min_voters" | "auto_ppm_deadband_hz",
-    label: string,
-    tooltip: string,
-    range: { min: number; max: number },
-    // The voting keys came later (fork v7.3.0): an older build can only clear a value already there.
-    requires: { feature: string; hasValue: boolean } = { feature: "auto_ppm", hasValue },
-  ) => (
-    <Field label={label} tooltip={tooltip} requires={requires.feature} hasValue={requires.hasValue}>
-      <input
-        type="number"
-        min={range.min}
-        max={range.max}
-        step="1"
-        className={inputClass}
-        value={device[key] ?? ""}
-        onChange={(e) => onChange({ ...device, [key]: numberOrUndefined(e.target.value) })}
-      />
-    </Field>
-  );
   return (
-    <>
-      <Field label="Automatic PPM correction" tooltip={DEVICE_TOOLTIPS.autoPpm} requires="auto_ppm" hasValue={hasValue}>
+      <Field label="Automatic correction" tooltip={DEVICE_TOOLTIPS.autoPpm} requires="auto_ppm" hasValue={choice !== "unset"}>
         <select
           className={inputClass}
           value={choice}
@@ -147,28 +128,55 @@ function AutoPpmFields({ device, onChange }: { device: Device; onChange: (d: Dev
             }
           }}
         >
-          <option value="unset">Not set (off)</option>
+          <option value="unset">Off</option>
           <option value="on">On</option>
-          <option value="off">Off, ready to turn on live</option>
+          <option value="off">Standby</option>
         </select>
       </Field>
-      {hasValue && (
-        <>
-          {param("auto_ppm_interval", `Auto PPM interval, s (blank = ${DEFAULT_AUTO_PPM_INTERVAL})`, DEVICE_TOOLTIPS.autoPpmInterval, AUTO_PPM_INTERVAL_RANGE)}
-          {param("auto_ppm_max_ppm", `Auto PPM max ppm (blank = ${DEFAULT_AUTO_PPM_MAX_PPM})`, DEVICE_TOOLTIPS.autoPpmMaxPpm, AUTO_PPM_MAX_PPM_RANGE)}
-          {param("auto_ppm_max_step", `Auto PPM max step, ppm (blank = ${DEFAULT_AUTO_PPM_MAX_STEP})`, DEVICE_TOOLTIPS.autoPpmMaxStep, AUTO_PPM_MAX_STEP_RANGE)}
+  );
+}
+
+/** auto_ppm's limits. They only show while the key is present, since rtl_airband ignores them otherwise. */
+function AutoPpmLimits({ device, onChange }: { device: Device; onChange: (d: Device) => void }) {
+  const hasValue = autoPpmChoice(device) !== "unset";
+  const param = (
+    key: "auto_ppm_interval" | "auto_ppm_max_ppm" | "auto_ppm_max_step" | "auto_ppm_min_voters" | "auto_ppm_deadband_hz",
+    label: string,
+    fallback: number,
+    tooltip: string,
+    range: { min: number; max: number },
+    // The voting keys came later (fork v7.3.0): an older build can only clear a value already there.
+    requires: { feature: string; hasValue: boolean } = { feature: "auto_ppm", hasValue },
+  ) => (
+    <Field label={label} tooltip={tooltip} requires={requires.feature} hasValue={requires.hasValue}>
+      <input
+        type="number"
+        min={range.min}
+        max={range.max}
+        step="1"
+        className={inputClass}
+        placeholder={`Default: ${fallback}`}
+        value={device[key] ?? ""}
+        onChange={(e) => onChange({ ...device, [key]: numberOrUndefined(e.target.value) })}
+      />
+    </Field>
+  );
+  if (!hasValue) return null;
+  return (
+    <>
+          {param("auto_ppm_interval", "Correction interval (s)", DEFAULT_AUTO_PPM_INTERVAL, DEVICE_TOOLTIPS.autoPpmInterval, AUTO_PPM_INTERVAL_RANGE)}
+          {param("auto_ppm_max_ppm", "Maximum correction (ppm)", DEFAULT_AUTO_PPM_MAX_PPM, DEVICE_TOOLTIPS.autoPpmMaxPpm, AUTO_PPM_MAX_PPM_RANGE)}
+          {param("auto_ppm_max_step", "Maximum step (ppm)", DEFAULT_AUTO_PPM_MAX_STEP, DEVICE_TOOLTIPS.autoPpmMaxStep, AUTO_PPM_MAX_STEP_RANGE)}
           {/* A scan device only ever has one voter, so show this there only to clear a stray value. */}
           {(device.mode !== "scan" || device.auto_ppm_min_voters !== undefined) &&
-            param("auto_ppm_min_voters", `Auto PPM min voters (blank = ${DEFAULT_AUTO_PPM_MIN_VOTERS})`, DEVICE_TOOLTIPS.autoPpmMinVoters, AUTO_PPM_MIN_VOTERS_RANGE, {
+            param("auto_ppm_min_voters", "Minimum channels in agreement", DEFAULT_AUTO_PPM_MIN_VOTERS, DEVICE_TOOLTIPS.autoPpmMinVoters, AUTO_PPM_MIN_VOTERS_RANGE, {
               feature: "auto_ppm_voting",
               hasValue: device.auto_ppm_min_voters !== undefined,
             })}
-          {param("auto_ppm_deadband_hz", `Auto PPM deadband, Hz (blank = ${DEFAULT_AUTO_PPM_DEADBAND_HZ})`, DEVICE_TOOLTIPS.autoPpmDeadbandHz, AUTO_PPM_DEADBAND_HZ_RANGE, {
+          {param("auto_ppm_deadband_hz", "Error to ignore (Hz)", DEFAULT_AUTO_PPM_DEADBAND_HZ, DEVICE_TOOLTIPS.autoPpmDeadbandHz, AUTO_PPM_DEADBAND_HZ_RANGE, {
             feature: "auto_ppm_voting",
             hasValue: device.auto_ppm_deadband_hz !== undefined,
           })}
-        </>
-      )}
     </>
   );
 }
@@ -226,7 +234,7 @@ export const DeviceEditor = memo(function DeviceEditor({
   const frequencyRangeSummary = channelRange
     ? `${channelRange.min === channelRange.max ? "Channel" : "Channels"}: ${formatMHz(channelRange.min)}` +
       `${channelRange.min === channelRange.max ? "" : `–${formatMHz(channelRange.max)}`} MHz` +
-      (usableWindow ? ` (device window: ${formatMHz(usableWindow.min)}–${formatMHz(usableWindow.max)} MHz)` : "")
+      (usableWindow ? `. SDR window: ${formatMHz(usableWindow.min)}–${formatMHz(usableWindow.max)} MHz` : "")
     : undefined;
 
   // Remembers the last-edited device state for each Type and each Mode visited in this
@@ -348,21 +356,23 @@ export const DeviceEditor = memo(function DeviceEditor({
       titleClassName="text-lg font-semibold text-slate-100"
       title={
         <>
-          Device — {device.type}
+          Device: {device.type}
           {device.centerfreq !== undefined ? ` (${(device.centerfreq / 1e6).toFixed(3)} MHz)` : ""}
-          <OffBadge disable={device.disable} />
+          <OffBadge item={device} />
         </>
       }
       headerActions={
-        <RowActions label={`device ${device.type}`}>
-          <BoolField label="Disable" tooltip={DEVICE_TOOLTIPS.disable} checked={device.disable} onChange={(v) => emitChange({ ...device, disable: v })} />
+        <RowActions
+          label={`device ${device.type}`}
+          inline={<StateSelect item={device} onChange={emitChange} label={`device ${device.type}`} tooltip={DEVICE_TOOLTIPS.disable} />}
+        >
           <button type="button" onClick={() => onDuplicate(deviceKey)} className={addButtonClass}>
             Duplicate device
           </button>
           <button
             type="button"
             onClick={() => {
-              if (window.confirm(`Remove device — ${device.type}? This also deletes all of its channels and outputs.`)) onRemove(deviceKey);
+              if (window.confirm(`Remove the device ${device.type}? This also removes its channels and outputs.`)) onRemove(deviceKey);
             }}
             className={removeButtonClass}
           >
@@ -385,7 +395,7 @@ export const DeviceEditor = memo(function DeviceEditor({
             ))}
           </select>
         </Field>
-        <Field label="Mode (blank = default: multichannel)" tooltip={DEVICE_TOOLTIPS.mode}>
+        <Field label="Mode" tooltip={DEVICE_TOOLTIPS.mode}>
           <select
             className={inputClass}
             value={device.mode ?? ""}
@@ -395,36 +405,27 @@ export const DeviceEditor = memo(function DeviceEditor({
               emitChange(restoreModeFields(device, lastByMode.current[modeKey], mode));
             }}
           >
-            <option value="">(default: multichannel)</option>
+            <option value="">Default (multichannel)</option>
             <option value="multichannel">multichannel</option>
             <option value="scan">scan</option>
           </select>
         </Field>
         {!isSoapy && (
-          <>
-            <Field label="Serial (optional if index is set)" tooltip={DEVICE_TOOLTIPS.serial}>
+            <Field label="Serial number" tooltip={DEVICE_TOOLTIPS.serial}>
               <input
                 className={inputClass}
                 value={device.serial ?? ""}
                 onChange={(e) => emitChange({ ...device, serial: e.target.value || undefined })}
               />
             </Field>
-            <Field label="Index (optional, used if serial is blank; default 0)" tooltip={DEVICE_TOOLTIPS.index}>
-              <input
-                type="number"
-                className={inputClass}
-                value={device.index ?? ""}
-                onChange={(e) => emitChange({ ...device, index: numberOrUndefined(e.target.value) })}
-              />
-            </Field>
-          </>
         )}
         <Field
-          label={isSoapy ? "Gain (number, or 'component=value' pairs; blank = AGC)" : "Gain"}
+          label="Gain (dB)"
           tooltip={isSoapy ? DEVICE_TOOLTIPS.gainSoapy : DEVICE_TOOLTIPS.gain}
         >
           <DraftInput
             className={inputClass}
+            placeholder={isSoapy ? "Automatic" : undefined}
             value={device.gain}
             parse={parseGain}
             format={gainToText}
@@ -442,7 +443,7 @@ export const DeviceEditor = memo(function DeviceEditor({
           </Field>
         )}
         {isRtl ? (
-          <Field label="Sample rate (MSPS, blank = default 2.560)" tooltip={DEVICE_TOOLTIPS.sampleRate}>
+          <Field label={showCustomSampleRate ? "Sample rate (Hz)" : "Sample rate (MSPS)"} tooltip={DEVICE_TOOLTIPS.sampleRate}>
             {showCustomSampleRate ? (
               <input
                 type="number"
@@ -464,10 +465,10 @@ export const DeviceEditor = memo(function DeviceEditor({
                   emitChange({ ...device, sample_rate: e.target.value === "default" ? undefined : Number(e.target.value) });
                 }}
               >
-                <option value="default">Default (2.560 MSPS)</option>
+                <option value="default">Default (2.560)</option>
                 {RTLSDR_COMMON_SAMPLE_RATES_HZ.map((hz) => (
                   <option key={hz} value={hz}>
-                    {formatMsps(hz)} MSPS
+                    {formatMsps(hz)}
                   </option>
                 ))}
                 <option value="custom">Custom…</option>
@@ -475,133 +476,164 @@ export const DeviceEditor = memo(function DeviceEditor({
             )}
           </Field>
         ) : (
-          <Field label="Sample rate (Hz, blank = default 2,560,000)" tooltip={DEVICE_TOOLTIPS.sampleRate}>
+          <Field label="Sample rate (Hz)" tooltip={DEVICE_TOOLTIPS.sampleRate}>
             <input
               type="number"
               min="16001"
               className={inputClass}
+              placeholder="Default: 2560000"
               value={device.sample_rate ?? ""}
               onChange={(e) => emitChange({ ...device, sample_rate: numberOrUndefined(e.target.value) })}
             />
           </Field>
         )}
         <Field
-          label={isMiri ? "Correction (Hz, blank = default 0)" : "Correction (ppm, blank = default 0)"}
+          label={isMiri ? "Correction (Hz)" : "Correction (ppm)"}
           tooltip={isMiri ? DEVICE_TOOLTIPS.correctionHz : DEVICE_TOOLTIPS.correctionPpm}
         >
           <input
             type="number"
             step={isSoapy ? "any" : "1"}
             className={inputClass}
+            placeholder="Default: 0"
             value={device.correction ?? ""}
             onChange={(e) => emitChange({ ...device, correction: numberOrUndefined(e.target.value) })}
           />
         </Field>
-        {isRtl && <AutoPpmFields device={device} onChange={emitChange} />}
-        {isRtl && (
-          <Field label="Tuner bandwidth, Hz (optional, blank/0 = automatic)" tooltip={DEVICE_TOOLTIPS.tunerBandwidth}>
-            <input
-              type="number"
-              min="0"
-              className={inputClass}
-              value={device.bandwidth ?? ""}
-              onChange={(e) => emitChange({ ...device, bandwidth: numberOrUndefined(e.target.value) })}
-            />
-          </Field>
-        )}
-        <Field label="Tau, µs (optional; NFM deemphasis, overrides global)" tooltip={DEVICE_TOOLTIPS.tauDevice}>
-          <input
-            type="number"
-            className={inputClass}
-            value={device.tau ?? ""}
-            onChange={(e) => emitChange({ ...device, tau: numberOrUndefined(e.target.value) })}
-          />
-        </Field>
-        {!isScan && (
-          <Field
-            label="Reserve channels (optional, default 0)"
-            tooltip={DEVICE_TOOLTIPS.reserveChannels}
-            requires="reserve"
-            hasValue={device.reserve_channels !== undefined}
-          >
-            <input
-              type="number"
-              min="0"
-              step="1"
-              className={inputClass}
-              value={device.reserve_channels ?? ""}
-              onChange={(e) => emitChange({ ...device, reserve_channels: numberOrUndefined(e.target.value) })}
-            />
-          </Field>
-        )}
+        {isRtl && <AutoPpmField device={device} onChange={emitChange} />}
 
-        {isRtl && (
-          <Field label={`Buffers (optional, ${autoUsbSizing ? "auto" : "default 10"})`} tooltip={DEVICE_TOOLTIPS.buffers}>
-            <input
-              type="number"
-              min="1"
-              step="1"
-              className={inputClass}
-              value={device.buffers ?? ""}
-              onChange={(e) => emitChange({ ...device, buffers: numberOrUndefined(e.target.value) })}
-            />
-          </Field>
-        )}
-        {isRtl && (
-          <Field
-            label="USB transfer size (bytes, optional, auto)"
-            tooltip={DEVICE_TOOLTIPS.bufferSize}
-            requires="usb_chunk_sizing"
-            hasValue={device.buffer_size !== undefined}
-          >
-            <input
-              type="number"
-              min="512"
-              step="512"
-              className={inputClass}
-              value={device.buffer_size ?? ""}
-              onChange={(e) => emitChange({ ...device, buffer_size: numberOrUndefined(e.target.value) })}
-            />
-          </Field>
-        )}
-        {isMiri && (
-          <Field label="Num buffers (optional, default 10)" tooltip={DEVICE_TOOLTIPS.numBuffers}>
-            <input
-              type="number"
-              min="1"
-              step="1"
-              className={inputClass}
-              value={device.num_buffers ?? ""}
-              onChange={(e) => emitChange({ ...device, num_buffers: numberOrUndefined(e.target.value) })}
-            />
-          </Field>
-        )}
         {isSoapy && (
           <>
-            <Field label="Device string (required, e.g. 'driver=rtlsdr,serial=00000001')" tooltip={DEVICE_TOOLTIPS.deviceString}>
+            <Field label="Device string" tooltip={DEVICE_TOOLTIPS.deviceString}>
               <input
                 className={inputClass}
+                placeholder="driver=rtlsdr,serial=00000001"
                 value={device.device_string ?? ""}
                 onChange={(e) => emitChange({ ...device, device_string: e.target.value || undefined })}
               />
             </Field>
-            <Field label="Channel (optional, default 0)" tooltip={DEVICE_TOOLTIPS.channel}>
+          </>
+        )}
+        <Advanced of={device} keys={ADVANCED_DEVICE} pathPrefix={pathPrefix} jumpTarget={jumpTarget}>
+          <div className={responsiveGrid3}>
+            {!isSoapy && (
+              <Field label="Index" tooltip={DEVICE_TOOLTIPS.index}>
+                <input
+                  type="number"
+                  className={inputClass}
+                  placeholder="Default: 0"
+                  value={device.index ?? ""}
+                  onChange={(e) => emitChange({ ...device, index: numberOrUndefined(e.target.value) })}
+                />
+              </Field>
+            )}
+            {isRtl && <AutoPpmLimits device={device} onChange={emitChange} />}
+            {isRtl && (
+              <Field label="Tuner bandwidth (Hz)" tooltip={DEVICE_TOOLTIPS.tunerBandwidth}>
+                <input
+                  type="number"
+                  min="0"
+                  className={inputClass}
+                  placeholder="Automatic"
+                  value={device.bandwidth ?? ""}
+                  onChange={(e) => emitChange({ ...device, bandwidth: numberOrUndefined(e.target.value) })}
+                />
+              </Field>
+            )}
+            <Field label="Tau (µs)" tooltip={DEVICE_TOOLTIPS.tauDevice}>
               <input
                 type="number"
                 className={inputClass}
-                value={device.channel ?? ""}
-                onChange={(e) => emitChange({ ...device, channel: numberOrUndefined(e.target.value) })}
+                placeholder="Instance setting"
+                value={device.tau ?? ""}
+                onChange={(e) => emitChange({ ...device, tau: numberOrUndefined(e.target.value) })}
               />
             </Field>
-            <Field label="Antenna (optional)" tooltip={DEVICE_TOOLTIPS.antenna}>
-              <input
-                className={inputClass}
-                value={device.antenna ?? ""}
-                onChange={(e) => emitChange({ ...device, antenna: e.target.value || undefined })}
-              />
-            </Field>
-          </>
-        )}
+            {!isScan && (
+              <Field
+                label="Reserve channels"
+                tooltip={DEVICE_TOOLTIPS.reserveChannels}
+                requires="reserve"
+                hasValue={device.reserve_channels !== undefined}
+              >
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  className={inputClass}
+                  placeholder="Default: 0"
+                  value={device.reserve_channels ?? ""}
+                  onChange={(e) => emitChange({ ...device, reserve_channels: numberOrUndefined(e.target.value) })}
+                />
+              </Field>
+            )}
+            {isRtl && (
+              <Field label="Buffers" tooltip={DEVICE_TOOLTIPS.buffers}>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  className={inputClass}
+                  placeholder={autoUsbSizing ? "Automatic" : "Default: 10"}
+                  value={device.buffers ?? ""}
+                  onChange={(e) => emitChange({ ...device, buffers: numberOrUndefined(e.target.value) })}
+                />
+              </Field>
+            )}
+            {isRtl && (
+              <Field
+                label="USB transfer size (bytes)"
+                tooltip={DEVICE_TOOLTIPS.bufferSize}
+                requires="usb_chunk_sizing"
+                hasValue={device.buffer_size !== undefined}
+              >
+                <input
+                  type="number"
+                  min="512"
+                  step="512"
+                  className={inputClass}
+                  placeholder="Automatic"
+                  value={device.buffer_size ?? ""}
+                  onChange={(e) => emitChange({ ...device, buffer_size: numberOrUndefined(e.target.value) })}
+                />
+              </Field>
+            )}
+            {isMiri && (
+              <Field label="Buffers" tooltip={DEVICE_TOOLTIPS.numBuffers}>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  className={inputClass}
+                  placeholder="Default: 10"
+                  value={device.num_buffers ?? ""}
+                  onChange={(e) => emitChange({ ...device, num_buffers: numberOrUndefined(e.target.value) })}
+                />
+              </Field>
+            )}
+            {isSoapy && (
+              <>
+                <Field label="Receive channel" tooltip={DEVICE_TOOLTIPS.channel}>
+                  <input
+                    type="number"
+                    className={inputClass}
+                    placeholder="Default: 0"
+                    value={device.channel ?? ""}
+                    onChange={(e) => emitChange({ ...device, channel: numberOrUndefined(e.target.value) })}
+                  />
+                </Field>
+                <Field label="Antenna" tooltip={DEVICE_TOOLTIPS.antenna}>
+                  <input
+                    className={inputClass}
+                    placeholder="Device default"
+                    value={device.antenna ?? ""}
+                    onChange={(e) => emitChange({ ...device, antenna: e.target.value || undefined })}
+                  />
+                </Field>
+              </>
+            )}
+          </div>
+        </Advanced>
       </div>
 
       <div className="space-y-2">
@@ -612,7 +644,7 @@ export const DeviceEditor = memo(function DeviceEditor({
               <input
                 type="search"
                 className={`${inputClass} w-full sm:w-72 lg:w-56`}
-                placeholder="Filter by frequency or label…"
+                placeholder="Find a channel"
                 value={channelFilter}
                 onChange={(e) => setChannelFilter(e.target.value)}
               />

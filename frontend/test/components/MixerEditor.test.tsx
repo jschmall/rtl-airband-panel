@@ -28,8 +28,9 @@ describe("MixerEditor reserve_inputs field", () => {
     const user = userEvent.setup();
     render(<Harness />);
 
-    await user.click(screen.getByRole("button", { name: /Mixer — \(unnamed\)/ }));
+    await user.click(screen.getByRole("button", { name: /^Mixer: \(no name\)/ }));
 
+    await user.click(screen.getByRole("button", { name: /^Advanced/ }));
     const reserveInput = screen.getByLabelText(/Reserve inputs/);
     await user.type(reserveInput, "2");
     expect(reserveInput).toHaveValue(2);
