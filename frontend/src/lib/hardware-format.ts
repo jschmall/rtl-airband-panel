@@ -12,7 +12,7 @@ export function headroomLevel(headroomDb: number | null): HealthLevel | null {
 
 export const HEADROOM_LABEL: Record<HealthLevel, string> = {
   good: "OK",
-  warning: "Low headroom",
+  warning: "Low",
   critical: "Clipping",
 };
 
@@ -103,15 +103,15 @@ export function correctionAdvice(sdr: SdrHealth): Advice | null {
   if (sdr.autoPpm?.active) {
     // No residual also covers a hold that can last ("1 voter, need 2"), which the reason names.
     return sdr.autoPpm.residualPpm === null
-      ? { tone: "pending", text: sdr.autoPpm.reason ? `auto_ppm active, ${sdr.autoPpm.reason}` : "auto_ppm active, measuring…" }
-      : { tone: "ok", text: `auto_ppm active (residual ${formatSigned(sdr.autoPpm.residualPpm, "ppm", 2)})` };
+      ? { tone: "pending", text: sdr.autoPpm.reason ? `Automatic: ${sdr.autoPpm.reason}` : "Automatic: measurement in progress" }
+      : { tone: "ok", text: `Automatic: error ${formatSigned(sdr.autoPpm.residualPpm, "ppm", 2)}` };
   }
   if (sdr.correctionUnit !== "ppm" || sdr.freqErrorPpm === null) return null;
   const current = sdr.correction ?? 0;
   if (sdr.suggestedCorrection === null || sdr.suggestedCorrection === current) {
-    return { tone: "ok", text: "Correction OK" };
+    return { tone: "ok", text: "Correction is correct" };
   }
-  return { tone: "warn", text: `Set correction to ${sdr.suggestedCorrection} ppm (now ${current})` };
+  return { tone: "warn", text: `Set the correction to ${sdr.suggestedCorrection} ppm (now ${current})` };
 }
 
 /** Gain steps (dB) of the R820T/R828D tuners on most rtl-sdr dongles; librtlsdr rounds to these. */
@@ -130,7 +130,7 @@ export const GAIN_IDEAL_HEADROOM_DB = { min: 3, max: 12 } as const;
  */
 export const GAIN_ADVICE_MIN_HISTORY_MS = 2 * 60_000;
 
-const COLLECTING: Advice = { tone: "pending", text: "Collecting readings…" };
+const COLLECTING: Advice = { tone: "pending", text: "Measurement in progress" };
 
 function snapGain(sdr: SdrHealth, current: number, target: number): number {
   const onTable = sdr.driver === "rtlsdr" && R820T_GAINS_DB.some((g) => Math.abs(g - current) < 0.05);
@@ -167,39 +167,39 @@ export function gainAdvice(sdr: SdrHealth, allHistory: readonly HistoryPoint[]):
   const tooHot = clippingNow || (warmedUp && worst < GAIN_IDEAL_HEADROOM_DB.min);
   const current = sdr.gainDb;
   if (current === null) {
-    return tooHot ? { tone: "warn", text: "Clipping under automatic gain: set a manual gain" } : null;
+    return tooHot ? { tone: "warn", text: "The signal is too strong. Set a manual gain." } : null;
   }
   if (tooHot) {
     let next = snapGain(sdr, current, current - (GAIN_TARGET_HEADROOM_DB - worst));
     if (next >= current) next = snapGain(sdr, current, current - 1);
-    if (next >= current) return { tone: "warn", text: "Clipping at minimum gain: add attenuation or a filter" };
-    return { tone: "warn", text: `Lower gain to ${formatGain(next)} (now ${formatGain(current)})` };
+    if (next >= current) return { tone: "warn", text: "The signal is too strong at the minimum gain. Install an attenuator or a filter." };
+    return { tone: "warn", text: `Decrease the gain to ${formatGain(next)} (now ${formatGain(current)})` };
   }
   if (!warmedUp) return COLLECTING;
   if (worst > GAIN_IDEAL_HEADROOM_DB.max) {
     const next = snapGain(sdr, current, current + (worst - GAIN_TARGET_HEADROOM_DB));
     if (next > current) {
-      return { tone: "info", text: `Room to raise gain to ${formatGain(next)} (now ${formatGain(current)})` };
+      return { tone: "info", text: `You can increase the gain to ${formatGain(next)} (now ${formatGain(current)})` };
     }
   }
-  return { tone: "ok", text: "Gain OK" };
+  return { tone: "ok", text: "Gain is correct" };
 }
 
 /** Why an instance's readings aren't live, in words. */
 export function notLiveReason(reason: string | null, detail: string | null): string {
   switch (reason) {
     case "no-control-socket":
-      return "Live readings need control_socket_path set on this instance.";
+      return "This instance has no control socket.";
     case "not-running":
-      return "The instance isn't running.";
+      return "The instance does not operate.";
     case "unsupported":
-      return "This instance's rtl_airband is older than fork v6.4.0 and has no status command.";
+      return "Live data needs rtl_airband fork v6.4.0 or newer.";
     case "unreachable":
-      return `The control socket didn't answer${detail ? ` (${detail})` : ""}.`;
+      return `The control socket does not respond${detail ? ` (${detail})` : ""}.`;
     case "protocol-error":
-      return `The control socket sent an unexpected reply${detail ? `: ${detail}` : ""}.`;
+      return `The control socket sent an incorrect reply${detail ? `: ${detail}` : ""}.`;
     case "config-error":
-      return `The config couldn't be read${detail ? `: ${detail}` : ""}.`;
+      return `The panel cannot read the config${detail ? `: ${detail}` : ""}.`;
     default:
       return reason ?? "";
   }
@@ -234,9 +234,9 @@ export function saveCorrectionHref(instance: string, sdr: SdrHealth, correction:
 export function autoPpmSummary(sdr: SdrHealth): Advice | null {
   const a = sdr.autoPpm;
   if (!a) return null;
-  if (!a.enabled) return { tone: "pending", text: "auto_ppm off" };
-  if (!a.active) return { tone: "warn", text: `auto_ppm stopped: ${a.disabledReason ?? "tripped"}. Fix the cause, then restart the instance to re-arm it.` };
-  return { tone: "ok", text: a.reason ? `auto_ppm on · ${a.reason}` : "auto_ppm on" };
+  if (!a.enabled) return { tone: "pending", text: "Off" };
+  if (!a.active) return { tone: "warn", text: `Automatic correction stopped: ${a.disabledReason ?? "unknown cause"}. Correct the cause, then restart the instance.` };
+  return { tone: "ok", text: a.reason ? `On: ${a.reason}` : "On" };
 }
 
 export function instanceEditorHref(instance: string): string {
@@ -302,8 +302,8 @@ export type HardwareSort = "instance" | "serial" | "severity";
 
 export const HARDWARE_SORT_LABEL: Record<HardwareSort, string> = {
   instance: "Instance",
-  serial: "SDR serial",
-  severity: "Severity",
+  serial: "Serial number",
+  severity: "Problems first",
 };
 
 /** Instances by name (case-insensitive, numbers in order), each instance's SDRs by serial. */
@@ -364,6 +364,8 @@ export type IssueLevel = "critical" | "warn" | "info";
 export interface SdrIssue {
   level: IssueLevel;
   text: string;
+  /** From the instance's log, not the SDR's own readings: its card has nothing more to show about it. */
+  fromLog?: true;
 }
 
 export interface IssueContext {
@@ -387,14 +389,14 @@ export function sdrIssues(instance: InstanceHardware, sdr: SdrHealth, ctx: Issue
   const issues: SdrIssue[] = [];
   if (!instance.live) {
     const reason = notLiveReason(instance.reason, instance.detail);
-    issues.push(DOWN_REASONS.has(instance.reason ?? "") ? { level: "critical", text: reason } : { level: "info", text: `No live readings. ${reason}` });
+    issues.push(DOWN_REASONS.has(instance.reason ?? "") ? { level: "critical", text: reason } : { level: "info", text: `No live data. ${reason}` });
   } else {
     const within = (t: number | undefined) => t !== undefined && ctx.now - t < TRANSIENT_HOLD_MS;
-    if (sdr.state !== null && sdr.state !== "running") issues.push({ level: "critical", text: `Input ${sdr.state}` });
-    if ((sdr.clippedPerSec ?? 0) > 0) issues.push({ level: "critical", text: "Clipping now" });
-    else if (within(ctx.marks?.clipAt)) issues.push({ level: "critical", text: "Clipped in the last minute" });
-    if ((sdr.overflowsPerSec ?? 0) > 0) issues.push({ level: "critical", text: "Dropping samples now" });
-    else if (within(ctx.marks?.dropAt)) issues.push({ level: "critical", text: "Dropped samples in the last minute" });
+    if (sdr.state !== null && sdr.state !== "running") issues.push({ level: "critical", text: `SDR state: ${sdr.state}` });
+    if ((sdr.clippedPerSec ?? 0) > 0) issues.push({ level: "critical", text: "The signal is too strong" });
+    else if (within(ctx.marks?.clipAt)) issues.push({ level: "critical", text: "The signal was too strong in the last minute" });
+    if ((sdr.overflowsPerSec ?? 0) > 0) issues.push({ level: "critical", text: "The SDR loses samples" });
+    else if (within(ctx.marks?.dropAt)) issues.push({ level: "critical", text: "The SDR lost samples in the last minute" });
 
     const gain = gainAdvice(sdr, ctx.history);
     if (gain?.tone === "warn") issues.push({ level: "warn", text: gain.text });
@@ -404,12 +406,22 @@ export function sdrIssues(instance: InstanceHardware, sdr: SdrHealth, ctx: Issue
     if (auto?.tone === "warn") issues.push({ level: "warn", text: auto.text });
     if (gain?.tone === "info") issues.push({ level: "info", text: gain.text });
     const unsaved = unsavedAutoCorrection(sdr);
-    if (unsaved !== null) issues.push({ level: "info", text: `auto_ppm correction ${unsaved} ppm isn't saved to the config` });
+    if (unsaved !== null) issues.push({ level: "info", text: `The automatic correction of ${unsaved} ppm is not in the config` });
   }
   const n = ctx.recentProblems ?? 0;
-  if (n > 0) issues.push({ level: "warn", text: `${n} error${n === 1 ? "" : "s"}/warning${n === 1 ? "" : "s"} logged for ${instance.name} in the last 15 min` });
+  if (n > 0) issues.push({ level: "warn", text: `${n} problem${n === 1 ? "" : "s"} in the log of ${instance.name} in the last 15 minutes`, fromLog: true });
   const order: Record<IssueLevel, number> = { critical: 0, warn: 1, info: 2 };
   return issues.sort((a, b) => order[a.level] - order[b.level]);
+}
+
+/** The findings that are problems: the SDR doesn't receive correctly, or something should change. */
+export function problemsOf(issues: readonly SdrIssue[] | undefined): SdrIssue[] {
+  return (issues ?? []).filter((i) => i.level !== "info");
+}
+
+/** True if a problem is one that the SDR's card explains. */
+export function needsAttention(issues: readonly SdrIssue[] | undefined): boolean {
+  return problemsOf(issues).some((i) => !i.fromLog);
 }
 
 /** How far the correction is from the suggested one, in whole ppm: orders SDRs within a severity tier. */

@@ -118,7 +118,7 @@ export function DeviceCountersTable({ samples }: DeviceCountersTableProps) {
 
       {processWide.length > 0 && (
         <p className="text-xs text-slate-400">
-          <span className="text-slate-500">Process-wide — </span>
+          <span className="text-slate-500">Instance: </span>
           {processWide.map((sample, i) => (
             <span key={sample.metric}>
               {i > 0 && ", "}

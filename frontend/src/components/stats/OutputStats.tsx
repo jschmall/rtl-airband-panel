@@ -125,7 +125,7 @@ function buildOutputGroups(samples: StatSample[], lookups: MixerLookups): Output
             "device-channel",
             resolveDeviceChannelLabel(device, channel, lookups) ?? `Device ${device}, Channel ${channel}`
           )
-        : getGroup("process-wide", "process-wide", "Process-wide");
+        : getGroup("process-wide", "process-wide", "Full instance");
     group.otherOutputCounters.push({ key: `${output ?? "none"}:${sample.metric}`, metric: sample.metric, output: output ?? "—", value: sample.value });
   }
 
@@ -158,7 +158,7 @@ function OutputGroupCard({ group }: { group: OutputGroup }) {
     group.inputs.length > 0 && (
       <span key="inputs">
         <span className={inputsWithDrops > 0 ? "font-semibold text-amber-300" : "text-slate-200"}>{inputsWithDrops}</span> of{" "}
-        {group.inputs.length} input{group.inputs.length === 1 ? "" : "s"} dropping
+        {group.inputs.length} input{group.inputs.length === 1 ? "" : "s"} with lost audio
       </span>
     ),
     group.otherOutputCounters.length > 0 && (
@@ -258,7 +258,7 @@ export function OutputStats({ samples, mixerLookups }: OutputStatsProps) {
   if (groups.length === 0) return null;
 
   return (
-    <Collapsible title={<span className="text-sm font-medium text-slate-400">Output stats</span>} defaultOpen={false}>
+    <Collapsible title={<span className="text-sm font-medium text-slate-400">Output counters</span>} defaultOpen={false}>
       {groups.map((group) => (
         <OutputGroupCard key={group.key} group={group} />
       ))}

@@ -32,7 +32,7 @@ export function useHardwareFeed(): { snapshot: HardwareSnapshot | null; connecti
         setConnection((c) => (c === "live" ? c : "polling"));
       } catch (err) {
         if (stopped) return;
-        setError(err instanceof ApiError ? err.message : "Failed to load hardware status");
+        setError(err instanceof ApiError ? err.message : "The panel could not get the hardware data.");
         setConnection((c) => (c === "live" ? c : "offline"));
       }
     }

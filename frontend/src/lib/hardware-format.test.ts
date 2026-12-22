@@ -89,7 +89,7 @@ describe("formatting", () => {
 
   it("explains why readings aren't live", () => {
     expect(notLiveReason("unsupported", null)).toMatch(/v6\.4\.0/);
-    expect(notLiveReason("unreachable", "ENOENT")).toBe("The control socket didn't answer (ENOENT).");
+    expect(notLiveReason("unreachable", "ENOENT")).toBe("The control socket does not respond (ENOENT).");
   });
 });
 
@@ -164,7 +164,7 @@ describe("severity", () => {
     const marks = markTransients(new Map(), 1000, [{ key: "k", sdr: s }]);
     const quiet = healthy({ clippedPerSec: 0 });
     const later = markTransients(marks, 20_000, [{ key: "k", sdr: quiet }]);
-    expect(sdrIssues(live, quiet, { history: [], now: 20_000, marks: later.get("k") })[0]).toEqual({ level: "critical", text: "Clipped in the last minute" });
+    expect(sdrIssues(live, quiet, { history: [], now: 20_000, marks: later.get("k") })[0]).toEqual({ level: "critical", text: "The signal was too strong in the last minute" });
     expect(sdrIssues(live, quiet, { history: [], now: 1000 + TRANSIENT_HOLD_MS, marks: later.get("k") })).toEqual([]);
     // SDRs that are gone, or never clipped, aren't tracked.
     expect(markTransients(later, 30_000, []).size).toBe(0);
@@ -172,11 +172,11 @@ describe("severity", () => {
   });
 
   it("flags a PPM correction to change, a tripped auto_ppm and recent errors as warnings", () => {
-    expect(sdrIssues(live, sdr({ correction: 0, suggestedCorrection: 7 }), ctx)).toEqual([{ level: "warn", text: "Set correction to 7 ppm (now 0)" }]);
+    expect(sdrIssues(live, sdr({ correction: 0, suggestedCorrection: 7 }), ctx)).toEqual([{ level: "warn", text: "Set the correction to 7 ppm (now 0)" }]);
     const tripped = healthy({ autoPpm: { ...AUTO_PPM, active: false, disabledReason: "error grew" } });
     expect(levels(tripped)).toEqual(["warn"]);
     expect(sdrIssues(live, healthy(), { ...ctx, recentProblems: 3 })).toEqual([
-      { level: "warn", text: "3 errors/warnings logged for tower in the last 15 min" },
+      { level: "warn", text: "3 problems in the log of tower in the last 15 minutes", fromLog: true },
     ]);
   });
 
@@ -211,7 +211,7 @@ describe("correctionAdvice", () => {
   it("names the absolute value to set alongside the current one", () => {
     expect(correctionAdvice(sdr({ correction: 2, freqErrorPpm: -3.4, suggestedCorrection: 5 }))).toEqual({
       tone: "warn",
-      text: "Set correction to 5 ppm (now 2)",
+      text: "Set the correction to 5 ppm (now 2)",
     });
   });
 
@@ -235,47 +235,47 @@ describe("gainAdvice", () => {
     // worst headroom 0.4 dB at 49.6 dB gain -> target 49.6 - 5.6 = 44.0 -> step 43.9
     expect(gainAdvice(sdr({ gainDb: 49.6, headroomDb: 8 }), hist([9, 0.4, 8], 49.6))).toEqual({
       tone: "warn",
-      text: "Lower gain to 43.9 dB (now 49.6 dB)",
+      text: "Decrease the gain to 43.9 dB (now 49.6 dB)",
     });
   });
 
   it("lowers at least one step at once whenever samples are clipping", () => {
     expect(gainAdvice(sdr({ gainDb: 33.8, headroomDb: 7, clippedPerSec: 3 }), hist([7], 33.8))?.text).toBe(
-      "Lower gain to 32.8 dB (now 33.8 dB)"
+      "Decrease the gain to 32.8 dB (now 33.8 dB)"
     );
     expect(gainAdvice(sdr({ gainDb: 0, headroomDb: 0.1, clippedPerSec: 1 }), hist([0.1], 0))?.text).toMatch(/minimum gain/);
   });
 
   it("waits for two minutes of readings before calling low headroom without clipping", () => {
-    expect(gainAdvice(sdr({ gainDb: 49.6, headroomDb: 0.4 }), hist([0.4], 49.6))).toEqual({ tone: "pending", text: "Collecting readings…" });
+    expect(gainAdvice(sdr({ gainDb: 49.6, headroomDb: 0.4 }), hist([0.4], 49.6))).toEqual({ tone: "pending", text: "Measurement in progress" });
     expect(gainAdvice(sdr({ gainDb: 49.6, headroomDb: 8 }), hist([9, 0.4, 8], 49.6, 30_000))?.tone).toBe("pending");
   });
 
   it("rounds down to whole dB off the R820T table", () => {
     expect(gainAdvice(sdr({ driver: "soapysdr", gainDb: 30, headroomDb: 1.5 }), hist([1.5, 1.5, 1.5], 30))?.text).toBe(
-      "Lower gain to 25 dB (now 30 dB)"
+      "Decrease the gain to 25 dB (now 30 dB)"
     );
   });
 
   it("suggests raising only after two quiet minutes, as an optional step", () => {
     const quiet = sdr({ gainDb: 12.5, headroomDb: 31 });
-    expect(gainAdvice(quiet, hist([31, 31, 31], 12.5, 30_000))).toEqual({ tone: "pending", text: "Collecting readings…" });
+    expect(gainAdvice(quiet, hist([31, 31, 31], 12.5, 30_000))).toEqual({ tone: "pending", text: "Measurement in progress" });
     // 12.5 + (25 - 6) = 31.5 -> 29.7
     expect(gainAdvice(quiet, hist([31, 25, 31], 12.5))).toEqual({
       tone: "info",
-      text: "Room to raise gain to 29.7 dB (now 12.5 dB)",
+      text: "You can increase the gain to 29.7 dB (now 12.5 dB)",
     });
   });
 
   it("ignores readings from before a live gain change", () => {
     const before = hist([0.2, 0.3], 49.6);
     const after = hist([9, 8, 8], 43.9).map((p) => ({ ...p, ts: p.ts + 120_000 }));
-    expect(gainAdvice(sdr({ gainDb: 43.9, headroomDb: 8 }), [...before, ...after])).toEqual({ tone: "ok", text: "Gain OK" });
+    expect(gainAdvice(sdr({ gainDb: 43.9, headroomDb: 8 }), [...before, ...after])).toEqual({ tone: "ok", text: "Gain is correct" });
     expect(gainAdvice(sdr({ gainDb: 43.9, headroomDb: 8 }), [...before, ...after.slice(1)])?.tone).toBe("pending");
   });
 
   it("leaves a gain in the ideal band alone", () => {
-    expect(gainAdvice(sdr({ gainDb: 33.8, headroomDb: 9.5 }), hist([9.5, 6, 11, 9, 9], 33.8))).toEqual({ tone: "ok", text: "Gain OK" });
+    expect(gainAdvice(sdr({ gainDb: 33.8, headroomDb: 9.5 }), hist([9.5, 6, 11, 9, 9], 33.8))).toEqual({ tone: "ok", text: "Gain is correct" });
   });
 
   it("asks for manual gain only when automatic gain clips", () => {
@@ -333,17 +333,17 @@ const AUTO_PPM = {
 describe("auto_ppm on the Hardware page", () => {
   it("replaces the correction advice while active", () => {
     const a = sdr({ autoPpm: AUTO_PPM, suggestedCorrection: null });
-    expect(correctionAdvice(a)).toEqual({ tone: "ok", text: "auto_ppm active (residual +0.31 ppm)" });
+    expect(correctionAdvice(a)).toEqual({ tone: "ok", text: "Automatic: error +0.31 ppm" });
     expect(correctionAdvice(sdr({ autoPpm: { ...AUTO_PPM, residualPpm: null } }))?.tone).toBe("pending");
     // A hold with no residual says why, instead of claiming to be measuring.
     expect(correctionAdvice(sdr({ autoPpm: { ...AUTO_PPM, residualPpm: null, deadbandPpm: null, reason: "1 voter, need 2" } }))).toEqual({
       tone: "pending",
-      text: "auto_ppm active, 1 voter, need 2",
+      text: "Automatic: 1 voter, need 2",
     });
-    expect(correctionAdvice(sdr({ autoPpm: { ...AUTO_PPM, residualPpm: null, reason: null } }))?.text).toBe("auto_ppm active, measuring…");
+    expect(correctionAdvice(sdr({ autoPpm: { ...AUTO_PPM, residualPpm: null, reason: null } }))?.text).toBe("Automatic: measurement in progress");
     // Tripped: the usual advice is back.
     const tripped = sdr({ autoPpm: { ...AUTO_PPM, active: false, disabledReason: "error grew" }, correction: 2, suggestedCorrection: 5 });
-    expect(correctionAdvice(tripped)?.text).toBe("Set correction to 5 ppm (now 2)");
+    expect(correctionAdvice(tripped)?.text).toBe("Set the correction to 5 ppm (now 2)");
   });
 
   it("offers to save the live correction only when it differs from the config", () => {
@@ -357,8 +357,8 @@ describe("auto_ppm on the Hardware page", () => {
 
   it("summarises its state", () => {
     expect(autoPpmSummary(sdr())).toBeNull();
-    expect(autoPpmSummary(sdr({ autoPpm: AUTO_PPM }))).toEqual({ tone: "ok", text: "auto_ppm on · within deadband" });
-    expect(autoPpmSummary(sdr({ autoPpm: { ...AUTO_PPM, enabled: false, active: false } }))?.text).toBe("auto_ppm off");
+    expect(autoPpmSummary(sdr({ autoPpm: AUTO_PPM }))).toEqual({ tone: "ok", text: "On: within deadband" });
+    expect(autoPpmSummary(sdr({ autoPpm: { ...AUTO_PPM, enabled: false, active: false } }))?.text).toBe("Off");
     expect(autoPpmSummary(sdr({ autoPpm: { ...AUTO_PPM, active: false, disabledReason: "error grew after 2 consecutive adjustments" } }))).toMatchObject({
       tone: "warn",
     });

@@ -32,12 +32,12 @@ describe("formatCpuSeconds", () => {
 
 describe("friendlyMetricLabel", () => {
   it("returns the mapped plain-English name for a known metric", () => {
-    expect(friendlyMetricLabel("icecast_disconnect_count")).toBe("Icecast disconnects");
+    expect(friendlyMetricLabel("icecast_disconnect_count")).toBe("Icecast disconnections");
     expect(friendlyMetricLabel("buffer_overflow_count")).toBe("Buffer overflows");
     expect(friendlyMetricLabel("icecast_metadata_failure_count")).toBe("Icecast title update failures");
   });
 
   it("falls back to titleCaseMetric() for an unmapped metric", () => {
-    expect(friendlyMetricLabel("pulse_underflow_count")).toBe(titleCaseMetric("pulse_underflow_count"));
+    expect(friendlyMetricLabel("something_new_count")).toBe("Something New");
   });
 });

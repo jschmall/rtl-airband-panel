@@ -73,7 +73,7 @@ export const errorLog = {
           error: null,
         });
       })
-      .catch((err: unknown) => set({ error: err instanceof Error ? err.message : "Failed to load the error log" }))
+      .catch((err: unknown) => set({ error: err instanceof Error ? err.message : "The panel could not get the error log." }))
       .finally(() => {
         loading = null;
       });
@@ -95,7 +95,7 @@ export const errorLog = {
         ackId: Math.max(state.ackId, page.acknowledgedId),
       });
     } catch (err) {
-      set({ error: err instanceof Error ? err.message : "Failed to load older events" });
+      set({ error: err instanceof Error ? err.message : "The panel could not get the older entries." });
     }
   },
 
@@ -118,7 +118,7 @@ export const errorLog = {
       errorLog.setAcknowledged(acknowledgedId);
       set({ error: null });
     } catch (err) {
-      set({ error: err instanceof Error ? err.message : "Failed to acknowledge the errors" });
+      set({ error: err instanceof Error ? err.message : "The panel could not acknowledge the errors." });
     }
   },
 

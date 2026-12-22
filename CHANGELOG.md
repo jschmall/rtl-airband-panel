@@ -5,6 +5,20 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project doesn't publish to a registry, so versions are tracked via git tags
 (`vX.Y.Z`) rather than npm releases. Versions before 0.3.0 predate this file.
 
+## [0.6.81] - 2026-12-22
+
+### Changed
+
+- **Hardware:** a healthy SDR is one line, and its card opens on a click. An SDR with a
+  problem opens by itself, names the problem, and stays open until you close it. A
+  problem that is only in the log shows on the line, with a link to *Errors*.
+- **Statistics:** the instance list has the correct label (it was *Device*). The channel
+  counters are above the closed sections, and the CTCSS counter shows only for a channel
+  that uses a tone.
+- **Errors:** the introduction is shorter, and the guide is below the list.
+- The text of these three pages, with the error guide, follows ASD-STE100. Messages that
+  come from the server have not changed.
+
 ## [0.6.80] - 2026-12-22
 
 ### Changed

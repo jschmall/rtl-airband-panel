@@ -39,11 +39,11 @@ export function HeadroomMeter({ peakDbfs, headroomDb }: { peakDbfs: number | nul
       <div
         className="h-2 overflow-hidden rounded-full bg-slate-800"
         role="meter"
-        aria-label="ADC peak level"
+        aria-label="Peak signal level"
         aria-valuemin={FLOOR_DBFS}
         aria-valuemax={0}
         aria-valuenow={peakDbfs ?? undefined}
-        aria-valuetext={peakDbfs === null ? "not measured" : `${peakDbfs.toFixed(1)} dBFS`}
+        aria-valuetext={peakDbfs === null ? "no data" : `${peakDbfs.toFixed(1)} dBFS`}
       >
         {level && <div className={`h-full rounded-full ${LEVEL_STYLE[level].fill}`} style={{ width: `${fraction * 100}%` }} />}
       </div>
@@ -55,7 +55,7 @@ export function HeadroomMeter({ peakDbfs, headroomDb }: { peakDbfs: number | nul
             {HEADROOM_LABEL[level]}
           </span>
         ) : (
-          <span>not measured</span>
+          <span>no data</span>
         )}
         <span>0</span>
       </div>

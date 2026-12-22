@@ -161,8 +161,9 @@ the instance; it keeps running with its previous settings.
 ![Hardware page](./screenshots/hardware.png)
 
 The Hardware page shows every SDR, sorted by serial number, updating every
-second. Click an instance's name to open it, or an SDR's title to open its
-device settings.
+second. A healthy SDR is one line; click it to open its card. An SDR with a
+problem opens by itself and says what's wrong. In an open card, **Edit
+device** goes to its settings.
 
 - **Headroom**: how far the strongest signal sits below the point where
   the dongle's ADC clips. Under 3 dB is marked low, and under 1 dB is
@@ -170,12 +171,12 @@ device settings.
 - **Gain advice**, under the headroom, looks at the last 5 minutes at the
   current gain and aims to put the strongest peak about 6 dB below
   clipping:
-  - **Lower gain** (amber) when peaks come within 3 dB of clipping;
-  - **Room to raise gain** (blue) when no peak came within 12 dB;
+  - **Decrease the gain** (amber) when peaks come within 3 dB of clipping;
+  - **You can increase the gain** (blue) when no peak came within 12 dB;
   - suggested gains are steps the tuner supports.
 
   Before giving advice it waits for 2 minutes of readings and says
-  "Collecting readings…", except when samples are clipping right now.
+  "Measurement in progress", except when samples are clipping right now.
   The panel records readings in the background, even with the page
   closed, so opening it usually gives advice straight away.
 - **Noise floor**: the median across the SDR's channels.
@@ -185,36 +186,36 @@ device settings.
   would cancel it.
   - **The suggestion is the value to set,** not an amount to add. Set it
     and restart the instance.
-  - **"Correction OK"** appears once the error is under 0.75 ppm.
+  - **"Correction is correct"** appears once the error is under 0.75 ppm.
   - **It needs transmissions:** nothing shows until a few have been heard.
   - **With automatic PPM correction on,** there's no suggestion: the tile
-    shows auto PPM's remaining error instead (see below).
-- **Dropped and clipped samples**: running totals and per-second rates.
-- **Settings**: center frequency, span, gain and correction.
+    shows the error that remains instead (see below).
+- **Buffer overflows and clipped samples**: running totals and per-second rates.
+- **Settings**: center frequency, window, gain and correction.
 - **Channels**: a per-channel table of signal, noise and frequency offset.
 
 ### Automatic PPM correction
 
 An RTL-SDR device can correct its own frequency error (fork v6.6.0 and
-later). In the device editor, set **Automatic PPM correction** to **On**.
+later). In the device editor, set **Automatic correction** to **On**.
 rtl_airband then measures how far received carriers sit off-frequency
 while squelch is open, and every interval moves the correction a small
 step toward the median error. It starts from the device's **Correction**,
 so set that to your best known value.
 
-- **Off, ready to turn on live** keeps the setting in the config but
+- **Standby** keeps the setting in the config but
   switched off. Adding the setting at all needs one restart; after that,
   switching it on or off applies live.
 - **Nothing is saved by itself.** On the Hardware page, the device's
-  **Auto PPM** row shows the live correction next to the saved one. When
-  they differ, **Save N ppm to config…** opens the editor with that value
+  **Automatic correction** row shows the live correction next to the saved one. When
+  they differ, **Save N ppm to the config…** opens the editor with that value
   filled in; review it, then Save or Apply live. After a restart, auto PPM
   starts again from the saved value.
 - **If it goes wrong, it stops.** If the error grows after two
   adjustments in a row, it puts the saved correction back and stops; the
   Hardware page says why. Restart the instance to start it again.
 - **Continuous transmitters** (weather radio, control channels) need a
-  fixed **Squelch threshold** on their channel, or squelch never opens
+  fixed **Squelch level** on their channel, or squelch never opens
   and nothing is measured.
 
 Live readings need an instance running the bundled fork (v6.4.0 or later)
@@ -226,7 +227,8 @@ values and say why they aren't live.
 ![Statistics page](./screenshots/stats.png)
 
 The Statistics page charts each channel's signal against its squelch level over
-the last hour, 6 hours or day, with device and output counters below. An
+the last hour, 6 hours or day, with the channel's counters below, then the device
+and output counters in closed sections. An
 instance needs `stats_filepath` set in its config for this. History is
 kept for 7 days by default.
 
@@ -245,7 +247,7 @@ default). It collects:
 - **Log errors and warnings** from each instance's systemd journal. With
   JSON logging on, rtl_airband's own level is used. Without it, lines are
   picked out by words like *error*, *failed* or *lost connection* and
-  tagged **keyword match**. The same line repeated within a minute is
+  tagged **Found by keyword**. The same line repeated within a minute is
   shown once, with a repeat count.
 - **Counter increases**: Icecast disconnects, failed writes, encodes and
   uploads, dropped UDP packets, buffer overflows and output overruns. Each
@@ -257,13 +259,14 @@ default). It collects:
 Restarts and live applies are drawn as dividers across the list, so you
 can tell whether a problem started before or after a change. Filter by
 instance or show errors only. A blue bar marks entries that are new since
-you last opened the page in this browser.
+you last opened the page in this browser. **How to correct this** on an entry
+shows its possible causes; the full guide is below the list.
 
 The **Errors** link in the left-hand menu counts the errors and warnings
 nobody has acknowledged yet. **Acknowledge all** clears the list and the
 count, for every instance and in every browser; only what happens
-afterwards shows up again. Nothing is deleted: tick **Show acknowledged**
-to see earlier entries, dimmed.
+afterwards shows up again. Nothing is deleted: tick **Show acknowledged
+errors** to see earlier entries, dimmed.
 
 ## Themes and phones
 
@@ -418,7 +421,7 @@ runs an `rtl_airband` older than fork v6.4.0. The control socket also only
 accepts connections from the same user, so the instance's service must run
 as the panel's user.
 
-**The Hardware page says "Collecting readings…".** It waits for 2 minutes
+**The Hardware page says "Measurement in progress".** It waits for 2 minutes
 of readings at the current gain before advising. After you change the gain
 it starts over.
 

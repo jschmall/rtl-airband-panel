@@ -28,9 +28,9 @@ import { useInstanceList } from "../state/InstanceListContext.js";
 
 const FEED_LABEL: Record<FeedConnection, { text: string; light: string }> = {
   connecting: { text: "Connecting…", light: "bg-slate-500" },
-  live: { text: "Live", light: "bg-emerald-500" },
-  polling: { text: "Polling every 2 s", light: "bg-amber-500" },
-  offline: { text: "Offline", light: "bg-red-500" },
+  live: { text: "Live data", light: "bg-emerald-500" },
+  polling: { text: "New data every 2 s", light: "bg-amber-500" },
+  offline: { text: "No connection", light: "bg-red-500" },
 };
 
 const SORT_KEY = "rtl-panel:hardware-sort";
@@ -68,18 +68,18 @@ function InstanceSection({
     <div className="space-y-3">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 className="text-sm font-semibold text-slate-200">
-          <GuardedLink to={instanceEditorHref(instance.name)} className="hover:text-sky-300 hover:underline decoration-slate-500 underline-offset-2" title="Edit this instance">
+          <GuardedLink to={instanceEditorHref(instance.name)} className="hover:text-sky-300 hover:underline decoration-slate-500 underline-offset-2" title="Open this instance">
             {instance.name}
           </GuardedLink>
         </h2>
         {instance.live ? (
           instance.version && <span className="text-xs text-slate-500">rtl_airband {instance.version}</span>
         ) : (
-          <span className="text-xs text-amber-300">Not live: {notLiveReason(instance.reason, instance.detail)} Showing configured values.</span>
+          <span className="text-xs text-amber-300">No live data. {notLiveReason(instance.reason, instance.detail)} The values are from the config.</span>
         )}
       </div>
       {instance.devices.length === 0 ? (
-        <p className="text-xs text-slate-500">No devices configured.</p>
+        <p className="text-xs text-slate-500">This instance has no devices.</p>
       ) : (
         instance.devices.map((sdr) => (
           <SdrCard
@@ -177,11 +177,11 @@ export function HardwarePage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-lg font-semibold text-slate-100">Hardware</h1>
-          <p className="text-sm text-slate-400">Live health of every SDR: ADC headroom, noise floor, frequency error and dropped samples.</p>
+          <p className="text-sm text-slate-400">The condition of each SDR. Select an SDR to see its details.</p>
         </div>
         <div className="flex items-center gap-4">
           <label className="flex items-center gap-2 text-sm text-slate-400">
-            Sort by
+            Sequence
             <select
               value={sort}
               onChange={(e) => {
@@ -208,17 +208,11 @@ export function HardwarePage() {
       {snapshot === null ? (
         <p className="text-sm text-slate-400">Loading…</p>
       ) : filtered.length === 0 ? (
-        <p className="text-sm text-slate-400">{query ? `No instance matches "${searchQuery}".` : "No instances yet."}</p>
+        <p className="text-sm text-slate-400">{query ? `No instance has "${searchQuery}" in its name.` : "There are no instances."}</p>
       ) : grouped ? (
         grouped.map((instance) => <InstanceSection key={instance.name} instance={instance} history={history} issues={issues} />)
       ) : (
         <div className="space-y-3">
-          {sort === "severity" && (
-            <p className="text-xs text-slate-500">
-              Worst first: SDRs not receiving properly (down, clipping, dropping samples), then ones with something to change (gain, PPM correction,
-              auto_ppm, recent errors), then optional improvements. Hover or tap a card's badge for its list.
-            </p>
-          )}
           {flat!.map(({ instance, sdr }) => {
             const key = sdrKey(instance.name, sdr);
             return (
@@ -238,7 +232,7 @@ export function HardwarePage() {
               <GuardedLink to={instanceEditorHref(i.name)} className="text-slate-300 hover:text-sky-300 hover:underline">
                 {i.name}
               </GuardedLink>
-              : no devices configured.
+              {" "}has no devices.
             </p>
           ))}
         </div>

@@ -107,7 +107,7 @@ export function StatsPage() {
       setLatest(samples);
       setStatsError(null);
     } catch (err) {
-      setStatsError(err instanceof ApiError ? err.message : "Couldn't reach the server. Check your connection and try again.");
+      setStatsError(err instanceof ApiError ? err.message : "The panel server does not respond.");
     }
   }, [selectedInstanceName]);
 
@@ -126,17 +126,17 @@ export function StatsPage() {
         api.getStatsHistory(selectedInstanceName, { metric: "channel_squelch_level", labels, sinceMs }),
       ]);
       setSnrSeries([
-        { key: "signal", label: "Signal (dBFS)", color: CATEGORICAL[0], points: dbfsSignal },
+        { key: "signal", label: "Signal", color: CATEGORICAL[0], points: dbfsSignal },
         {
           key: "squelchThreshold",
-          label: "Squelch threshold (dBFS)",
+          label: "Squelch level",
           color: CATEGORICAL[1],
           points: deriveSquelchThresholdSeries(dbfsSignal, rawSignal, rawSquelch),
         },
       ]);
       setStatsError(null);
     } catch (err) {
-      setStatsError(err instanceof ApiError ? err.message : "Couldn't reach the server. Check your connection and try again.");
+      setStatsError(err instanceof ApiError ? err.message : "The panel server does not respond.");
     }
   }, [selectedInstanceName, selectedChannel, rangeMs]);
 
@@ -191,13 +191,13 @@ export function StatsPage() {
       <div className="space-y-3 rounded border border-red-500/40 bg-red-500/10 p-4">
         <p className="text-red-300">{error}</p>
         <button type="button" onClick={() => void refreshInstances()} className="text-sm text-sky-400 hover:text-sky-300">
-          Retry
+          Try again
         </button>
       </div>
     );
   }
   if (instances === null) return <p className="text-slate-400">Loading…</p>;
-  if (instances.length === 0) return <p className="text-slate-400">No instances yet. Create one first.</p>;
+  if (instances.length === 0) return <p className="text-slate-400">There are no instances. Add an instance first.</p>;
 
   return (
     <div className="space-y-4">
@@ -205,12 +205,12 @@ export function StatsPage() {
 
       {statsError && (
         <div className="rounded border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-300">
-          {statsError} (retrying automatically every {AUTO_REFRESH_MS / 1000}s)
+          {statsError} The page tries again every {AUTO_REFRESH_MS / 1000} seconds.
         </div>
       )}
 
       <label className="flex min-w-0 flex-col gap-1 text-sm text-slate-300 sm:flex-row sm:items-center sm:gap-2">
-        Device
+        Instance
         <select className={`${inputClass} sm:flex-none`} value={selectedInstanceName ?? ""} onChange={(e) => setSelectedInstanceName(e.target.value)}>
           {instances.map((instance) => (
             <option key={instance.name} value={instance.name}>
@@ -224,8 +224,7 @@ export function StatsPage() {
         <p className="text-slate-400">Loading…</p>
       ) : latest.length === 0 ? (
         <p className="text-slate-400">
-          No stats recorded yet for this instance. Make sure it's running and its config has <code>stats_filepath</code> set —
-          RTLSDR-Airband writes that file roughly every 15 seconds.
+          There are no statistics for this instance. Make sure that it operates and that its settings contain a statistics file.
         </p>
       ) : (
         <>
@@ -241,7 +240,7 @@ export function StatsPage() {
                   >
                     {channels.map((c) => (
                       <option key={c.key} value={c.key}>
-                        {c.freq} MHz{c.label ? ` — ${c.label}` : ""}
+                        {c.freq} MHz{c.label ? `: ${c.label}` : ""}
                       </option>
                     ))}
                   </select>
@@ -250,32 +249,33 @@ export function StatsPage() {
               <TimeRangePicker value={rangeMs} onChange={setRangeMs} />
             </div>
 
-            <SeriesChart title="Signal vs squelch threshold (dBFS)" series={snrSeries} tooltip={SNR_CHART_TOOLTIP} />
+            <SeriesChart title="Signal and squelch level (dBFS)" series={snrSeries} tooltip={SNR_CHART_TOOLTIP} />
+
+            {(squelchOpens !== undefined || flappyCount !== undefined || (ctcssTotal ?? 0) > 0) && (
+              <div className="space-y-2">
+                <h2 className="text-sm font-medium text-slate-400">Counters for this channel</h2>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {squelchOpens !== undefined && (
+                    <StatTile label="Squelch openings" value={squelchOpens.toLocaleString()} tooltip={SQUELCH_OPENS_TOOLTIP} />
+                  )}
+                  {flappyCount !== undefined && (
+                    <StatTile label="Unstable squelch" value={flappyCount.toLocaleString()} tooltip={SQUELCH_FLAPS_TOOLTIP} />
+                  )}
+                  {/* 0 checks: the channel has no CTCSS tone. */}
+                  {ctcssTotal && ctcssDetected !== undefined ? (
+                    <StatTile
+                      label={`CTCSS tone found (${((ctcssDetected / ctcssTotal) * 100).toFixed(1)}%)`}
+                      value={`${ctcssDetected.toLocaleString()} / ${ctcssTotal.toLocaleString()}`}
+                      tooltip={CTCSS_TOOLTIP}
+                    />
+                  ) : null}
+                </div>
+              </div>
+            )}
 
             <DeviceCountersTable samples={otherDeviceSamples} />
 
             <OutputStats samples={deviceSamples} mixerLookups={mixerLookups} />
-
-            {(squelchOpens !== undefined || flappyCount !== undefined || ctcssTotal !== undefined) && (
-              <div className="space-y-2">
-                <h2 className="text-sm font-medium text-slate-400">Channel counters (latest)</h2>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {squelchOpens !== undefined && (
-                    <StatTile label="Squelch Opens" value={squelchOpens.toLocaleString()} tooltip={SQUELCH_OPENS_TOOLTIP} />
-                  )}
-                  {flappyCount !== undefined && (
-                    <StatTile label="Squelch Flaps" value={flappyCount.toLocaleString()} tooltip={SQUELCH_FLAPS_TOOLTIP} />
-                  )}
-                  {ctcssTotal !== undefined && ctcssDetected !== undefined && (
-                    <StatTile
-                      label={`CTCSS Detected${ctcssTotal > 0 ? ` (${((ctcssDetected / ctcssTotal) * 100).toFixed(1)}%)` : ""}`}
-                      value={`${ctcssDetected.toLocaleString()} / ${ctcssTotal.toLocaleString()}`}
-                      tooltip={CTCSS_TOOLTIP}
-                    />
-                  )}
-                </div>
-              </div>
-            )}
           </div>
         </>
       )}

@@ -11,9 +11,9 @@ function sample(metric: string, labels: Record<string, string>, value: number): 
   return { metric, labels, value };
 }
 
-/** The outer "Output stats" section defaults to collapsed, so group cards aren't in the DOM until it's opened. */
+/** The outer "Output counters" section defaults to collapsed, so group cards aren't in the DOM until it's opened. */
 async function openOutputStats(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-  await user.click(screen.getByRole("button", { name: "Output stats" }));
+  await user.click(screen.getByRole("button", { name: "Output counters" }));
 }
 
 /**
@@ -73,7 +73,7 @@ describe("OutputStats", () => {
 
     const button = screen.getByRole("button", { name: /Mixer 0/ });
     expect(summaryText(button)).toMatch(/Output overruns:/);
-    expect(summaryText(button)).toMatch(/1.*of 2 inputs dropping/);
+    expect(summaryText(button)).toMatch(/1.*of 2 inputs with lost audio/);
 
     await user.click(button);
     expect(screen.getByText("Input 1")).toBeInTheDocument();
@@ -125,8 +125,8 @@ describe("OutputStats", () => {
     );
     await openOutputStats(user);
 
-    expect(screen.getAllByText("Process-wide")).toHaveLength(1);
-    const button = screen.getByRole("button", { name: /Process-wide/ });
+    expect(screen.getAllByText("Full instance")).toHaveLength(1);
+    const button = screen.getByRole("button", { name: /Full instance/ });
     expect(summaryText(button)).toMatch(/13 output failures/);
   });
 
@@ -149,8 +149,8 @@ describe("OutputStats", () => {
     expect(summaryText(button)).toMatch(/0 output failures/);
 
     await user.click(button);
-    expect(screen.getByText("Icecast Backlog Exceeded")).toBeInTheDocument();
-    expect(screen.getByText("Pulse Underflow")).toBeInTheDocument();
-    expect(screen.getByText("Pulse Overflow")).toBeInTheDocument();
+    expect(screen.getByText("Icecast queue too full")).toBeInTheDocument();
+    expect(screen.getByText("PulseAudio underflows")).toBeInTheDocument();
+    expect(screen.getByText("PulseAudio overflows")).toBeInTheDocument();
   });
 });
