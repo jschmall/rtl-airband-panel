@@ -285,6 +285,8 @@ pub enum Output {
     Mixer(MixerOutput),
     #[serde(rename = "mixer_remote")]
     MixerRemote(MixerRemoteOutput),
+    #[serde(rename = "broadcastify_calls")]
+    BroadcastifyCalls(BroadcastifyCallsOutput),
 }
 
 impl Output {
@@ -297,6 +299,7 @@ impl Output {
             Output::UdpStream(_) => "udp_stream",
             Output::Mixer(_) => "mixer",
             Output::MixerRemote(_) => "mixer_remote",
+            Output::BroadcastifyCalls(_) => "broadcastify_calls",
         }
     }
 
@@ -309,6 +312,7 @@ impl Output {
             Output::UdpStream(o) => o.disable,
             Output::Mixer(o) => o.disable,
             Output::MixerRemote(o) => o.disable,
+            Output::BroadcastifyCalls(o) => o.disable,
         }
     }
 }
@@ -501,6 +505,28 @@ pub struct MixerOutput {
 pub struct MixerRemoteOutput {
     pub dest_path: String,
     pub stream_id: f64,
+    pub disable: Option<bool>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<Setting>>", optional)]
+    pub unknown_settings: Vec<Setting>,
+}
+
+/// Uploads each transmission to Broadcastify Calls (fork, `broadcastify_calls`).
+#[skip_serializing_none]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[ts(export, optional_fields)]
+#[serde(deny_unknown_fields)]
+pub struct BroadcastifyCallsOutput {
+    pub system_id: f64,
+    pub api_key: String,
+    pub slot: f64,
+    pub bitrate: Option<f64>,
+    pub min_call_seconds: Option<f64>,
+    pub max_call_seconds: Option<f64>,
+    pub max_idle_seconds: Option<f64>,
+    pub post_timeout_ms: Option<f64>,
+    pub put_timeout_ms: Option<f64>,
+    pub endpoint: Option<String>,
     pub disable: Option<bool>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[ts(as = "Option<Vec<Setting>>", optional)]

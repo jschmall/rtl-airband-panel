@@ -5,7 +5,7 @@
 //! reads through parse_anynum2int(), takes the float as MHz. Settings the
 //! fork also accepts as floats (gain, soapysdr correction, ampfactor,
 //! balance, ctcss, notch, notch_q, squelch_snr_threshold, min_rx_seconds,
-//! the split_* times and split_tx_drop_shorter_than, stats_update_interval)
+//! the *_call_seconds and max_idle_seconds times, the split_* times and split_tx_drop_shorter_than, stats_update_interval)
 //! aren't checked.
 
 use airband_config::domain::{Channel, NumberOrList, Output, RtlAirbandConfig};
@@ -158,6 +158,13 @@ pub fn whole_numbers(config: &RtlAirbandConfig, issues: &mut Issues) {
                 Output::UdpStream(o) => {
                     check(issues, &path, "bit_depth", o.bit_depth);
                     check(issues, &path, "sample_rate", o.sample_rate);
+                }
+                Output::BroadcastifyCalls(o) => {
+                    check(issues, &path, "system_id", Some(o.system_id));
+                    check(issues, &path, "slot", Some(o.slot));
+                    check(issues, &path, "bitrate", o.bitrate);
+                    check(issues, &path, "post_timeout_ms", o.post_timeout_ms);
+                    check(issues, &path, "put_timeout_ms", o.put_timeout_ms);
                 }
                 Output::MixerRemote(o) => check(issues, &path, "stream_id", Some(o.stream_id)),
                 Output::Pulse(_) | Output::RawFile(_) | Output::Mixer(_) => {}

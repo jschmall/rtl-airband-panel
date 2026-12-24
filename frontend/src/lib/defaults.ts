@@ -1,4 +1,5 @@
 import type {
+  BroadcastifyCallsOutput,
   Channel,
   Device,
   FileOutput,
@@ -66,6 +67,10 @@ export function defaultMixerOutput(): MixerOutput {
 
 export function defaultMixerRemoteOutput(): MixerRemoteOutput {
   return withUiKey({ type: "mixer_remote", dest_path: "", stream_id: 0 });
+}
+
+export function defaultBroadcastifyCallsOutput(): BroadcastifyCallsOutput {
+  return withUiKey({ type: "broadcastify_calls", system_id: 0, api_key: "", slot: 0 });
 }
 
 export function defaultMixerRemoteInput(): MixerRemoteInput {

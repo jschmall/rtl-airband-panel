@@ -261,6 +261,22 @@ export const ISSUE_HINTS: Readonly<Record<string, IssueHint>> = {
     summary: "Set rdio-scanner queue size to 1 or more. Or clear the field to use 64.",
     detail: "This is the number of recordings that can wait. When the queue is full, rtl_airband discards new recordings.",
   },
+  "broadcastify-calls-scan-mode": {
+    summary: "Remove the output. To upload these frequencies, use a multichannel device.",
+    detail: "Broadcastify Calls gets each frequency on its own slot. Give each frequency its own channel.",
+  },
+  "broadcastify-calls-mixer": {
+    summary: "Remove the output from the mixer. Then add it to each channel.",
+    detail: "Broadcastify Calls gets each frequency on its own slot. A mixer contains the audio of many frequencies.",
+  },
+  "broadcastify-calls-missing-value": {
+    summary: "Copy the value from the page of your node on broadcastify.com.",
+    detail: "rtl_airband cannot start without the system ID, the API key and the slot. A copy of an output does not keep the API key. Type it again.",
+  },
+  "broadcastify-calls-invalid-value": {
+    summary: "Use a value in the permitted range. Or clear the field to use the default value.",
+    detail: "rtl_airband cannot start with this value.",
+  },
   "udp-stream-sample-rate-non-positive": {
     summary: "Set the sample rate to more than 0 Hz, for example 16000. Or clear the field.",
     detail: "rtl_airband converts the audio to this rate. Use the rate that the receiving program needs.",

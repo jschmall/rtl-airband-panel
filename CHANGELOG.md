@@ -5,6 +5,20 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project doesn't publish to a registry, so versions are tracked via git tags
 (`vX.Y.Z`) rather than npm releases. Versions before 0.3.0 predate this file.
 
+## [0.6.90] - 2026-12-24
+
+### Added
+
+- **Broadcastify Calls outputs** (`broadcastify_calls`). The panel opens, shows and saves configs
+  that have this output type. Before, it refused to open them. The editor offers the type only if
+  the rtl_airband version of the instance has it, and only for a channel that is not a scan channel.
+- The panel shows an error for each setting of this output that stops the start of rtl_airband.
+
+### Security
+
+- The panel shows the API key of a Broadcastify Calls output as dots, as it does for the other
+  passwords and keys.
+
 ## [0.6.88] - 2026-12-24
 
 ### Added

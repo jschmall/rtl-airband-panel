@@ -1,5 +1,5 @@
-//! Icecast passwords and rdio-scanner API keys are replaced by a sentinel in
-//! every config the API returns, and restored from the on-disk config when a
+//! Icecast passwords, and rdio-scanner and Broadcastify Calls API keys, are
+//! replaced by a sentinel in every config the API returns, and restored from the on-disk config when a
 //! client sends the sentinel back unchanged. Port of v0.4.110's backend/api's secrets.ts.
 //!
 //! Restoration runs on the request JSON before it is decoded, because it
@@ -21,6 +21,7 @@ fn redact_output(output: &mut Output) {
                 r.api_key = REDACTED_SECRET.to_string();
             }
         }
+        Output::BroadcastifyCalls(o) => o.api_key = REDACTED_SECRET.to_string(),
         _ => {}
     }
 }
@@ -79,14 +80,16 @@ fn existing_output<'a>(output: &Value, index: usize, existing: Option<&'a Vec<Va
 fn restore_output(output: &mut Value, existing: Option<&Value>) {
     let ty = |v: &Value| v.get("type").and_then(Value::as_str).map(str::to_string);
     let output_type = ty(output);
-    if output_type.as_deref() == Some("icecast")
-        && output.get("password").and_then(Value::as_str) == Some(REDACTED_SECRET)
-    {
-        let previous = existing
-            .filter(|e| ty(e).as_deref() == Some("icecast"))
-            .and_then(|e| e.get("password").cloned())
-            .unwrap_or(Value::String(String::new()));
-        output["password"] = previous;
+    for (secret_type, key) in [("icecast", "password"), ("broadcastify_calls", "api_key")] {
+        if output_type.as_deref() == Some(secret_type)
+            && output.get(key).and_then(Value::as_str) == Some(REDACTED_SECRET)
+        {
+            let previous = existing
+                .filter(|e| ty(e).as_deref() == Some(secret_type))
+                .and_then(|e| e.get(key).cloned())
+                .unwrap_or(Value::String(String::new()));
+            output[key] = previous;
+        }
     }
     if output_type.as_deref() == Some("file")
         && output.pointer("/rdio_scanner/api_key").and_then(Value::as_str) == Some(REDACTED_SECRET)
@@ -190,6 +193,38 @@ mod tests {
         assert_eq!(body.pointer("/devices/0/channels/1/outputs/2/password").unwrap(), "", "a duplicate never inherits");
         assert!(body.pointer("/devices/0/channels/1/outputs/1/_matchIndex").is_none(), "stripped");
         assert!(serde_json::from_value::<RtlAirbandConfig>(body).is_ok());
+    }
+
+    #[test]
+    fn redacts_and_restores_a_broadcastify_calls_key() {
+        let calls = |key: &str, slot: u32| json!({ "type": "broadcastify_calls", "system_id": 1234, "api_key": key, "slot": slot });
+        let existing = config(json!([calls("made-up-key", 1), calls("other-made-up-key", 2)]));
+        let redacted = serde_json::to_value(redact_secrets(&existing)).unwrap();
+        assert!(!redacted.to_string().contains("made-up-key"));
+
+        // The client removes the first output, copies the second one and sends a new one.
+        let mut body = redacted.clone();
+        let outputs = body.pointer_mut("/devices/0/channels/0/outputs").unwrap().as_array_mut().unwrap();
+        outputs.remove(0);
+        outputs[0]["_matchIndex"] = json!(1);
+        let mut copy = outputs[0].clone();
+        copy["_matchIndex"] = json!(-1);
+        outputs.push(copy);
+        outputs.push(calls("typed-key", 3));
+        restore_secrets(&mut body, Some(&existing));
+        let keys: Vec<&str> = body["devices"][0]["channels"][0]["outputs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|o| o["api_key"].as_str().unwrap())
+            .collect();
+        assert_eq!(keys, ["other-made-up-key", "", "typed-key"]);
+
+        // An output of another type at the same position never gives its secret.
+        let mut body = redacted;
+        body["devices"][0]["channels"][1]["outputs"][0] = calls(REDACTED_SECRET, 1);
+        restore_secrets(&mut body, Some(&existing));
+        assert_eq!(body.pointer("/devices/0/channels/1/outputs/0/api_key").unwrap(), "");
     }
 
     #[test]

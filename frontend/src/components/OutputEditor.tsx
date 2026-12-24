@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import type {
+  BroadcastifyCallsOutput,
   FileOutput,
   IcecastOutput,
   MixerOutput,
@@ -22,6 +23,7 @@ import { PasswordInput } from "./PasswordInput.js";
 import { numberOrUndefined } from "../lib/number-utils.js";
 import { OUTPUT_TOOLTIPS } from "../lib/config-descriptions.js";
 import {
+  defaultBroadcastifyCallsOutput,
   defaultFileOutput,
   defaultIcecastOutput,
   defaultMixerOutput,
@@ -41,8 +43,8 @@ interface OutputEditorProps {
   onChange: (key: string | number, next: Output) => void;
   onRemove: (key: string | number) => void;
   onDuplicate: (key: string | number) => void;
-  /** A mixer's own outputs cannot themselves be of type "mixer" (RTLSDR-Airband disallows nesting). */
-  excludeMixerType?: boolean;
+  /** Types that rtl_airband refuses here, such as "mixer" in a mixer. A type already in the config stays in the list. */
+  excludeTypes?: readonly Output["type"][];
   pathPrefix: string;
   jumpTarget?: { path: string; nonce: number } | null;
   /** Resolves a "$.devices[0]....password"-style path to its real value -- see PasswordInput. */
@@ -64,6 +66,7 @@ const OUTPUT_TYPE_DEFAULTS: Record<Output["type"], () => Output> = {
   udp_stream: defaultUdpStreamOutput,
   mixer: defaultMixerOutput,
   mixer_remote: defaultMixerRemoteOutput,
+  broadcastify_calls: defaultBroadcastifyCallsOutput,
 };
 
 const ADVANCED_PULSE = ["server", "name", "stream_name"] as const;
@@ -71,6 +74,8 @@ const ADVANCED_PULSE = ["server", "name", "stream_name"] as const;
 const ADVANCED_FILE = ["min_rx_seconds", "split_tx_drop_shorter_than", "post_write_script"] as const;
 
 const ADVANCED_RDIO = ["system_id", "system_label", "talkgroup_label", "talkgroup_tag", "talkgroup_group", "source_id", "timeout_ms", "max_retries"] as const;
+
+const ADVANCED_CALLS = ["bitrate", "min_call_seconds", "max_call_seconds", "max_idle_seconds", "post_timeout_ms", "put_timeout_ms", "endpoint"] as const;
 
 const ADVANCED_ICECAST = ["genre", "description", "tls"] as const;
 
@@ -86,7 +91,7 @@ export const OutputEditor = memo(function OutputEditor({
   onChange,
   onRemove,
   onDuplicate,
-  excludeMixerType,
+  excludeTypes = [],
   pathPrefix,
   jumpTarget,
   onRevealSecret,
@@ -96,6 +101,8 @@ export const OutputEditor = memo(function OutputEditor({
   const outputKey = uiKeyOf(output, outputIndex);
   const emitChange = useCallback((next: Output) => onChange(outputKey, next), [onChange, outputKey]);
   const mixerRemoteOk = useForkFeature("mixer_remote");
+  const callsOk = useForkFeature("broadcastify_calls");
+  const canSelect = (type: Output["type"]) => output.type === type || !excludeTypes.includes(type);
   const openSignal = jumpTarget && pathStartsWith(jumpTarget.path, pathPrefix) ? jumpTarget.nonce : undefined;
   const revealField = onRevealSecret ? (suffix: string) => () => onRevealSecret(`${pathPrefix}.${suffix}`) : undefined;
   const jump = { pathPrefix, jumpTarget };
@@ -236,10 +243,15 @@ export const OutputEditor = memo(function OutputEditor({
             <option value="rawfile">rawfile</option>
             <option value="icecast">icecast</option>
             <option value="udp_stream">udp_stream</option>
-            {!excludeMixerType && <option value="mixer">mixer</option>}
+            {canSelect("mixer") && <option value="mixer">mixer</option>}
             <option value="mixer_remote" disabled={!mixerRemoteOk && output.type !== "mixer_remote"}>
               {mixerRemoteOk ? "mixer_remote" : "mixer_remote (not available)"}
             </option>
+            {canSelect("broadcastify_calls") && (
+              <option value="broadcastify_calls" disabled={!callsOk && output.type !== "broadcastify_calls"}>
+                {callsOk ? "broadcastify_calls" : "broadcastify_calls (not available)"}
+              </option>
+            )}
           </select>
         </Field>
       </div>
@@ -251,6 +263,9 @@ export const OutputEditor = memo(function OutputEditor({
       {output.type === "udp_stream" && <UdpStreamFields output={output} onChange={emitChange} />}
       {output.type === "mixer" && <MixerFields output={output} onChange={emitChange} />}
       {output.type === "mixer_remote" && <MixerRemoteFields output={output} onChange={emitChange} />}
+      {output.type === "broadcastify_calls" && (
+        <BroadcastifyCallsFields output={output} onChange={emitChange} {...jump} onRevealApiKey={revealField?.("api_key")} />
+      )}
     </Collapsible>
   );
 });
@@ -786,6 +801,120 @@ function MixerRemoteFields({ output, onChange }: { output: MixerRemoteOutput; on
           onChange={(e) => onChange({ ...output, stream_id: e.target.value === "" ? 0 : Number(e.target.value) })}
         />
       </Field>
+    </div>
+  );
+}
+
+function BroadcastifyCallsFields({
+  output,
+  onChange,
+  onRevealApiKey,
+  pathPrefix,
+  jumpTarget,
+}: {
+  output: BroadcastifyCallsOutput;
+  onChange: (o: Output) => void;
+  onRevealApiKey?: () => Promise<string>;
+} & Jumpable) {
+  return (
+    <div className={responsiveGrid2}>
+      <Field label="System ID" tooltip={OUTPUT_TOOLTIPS.callsSystemId}>
+        <input
+          type="number"
+          min="1"
+          className={inputClass}
+          value={output.system_id || ""}
+          onChange={(e) => onChange({ ...output, system_id: Number(e.target.value) })}
+        />
+      </Field>
+      <Field label="API key" tooltip={OUTPUT_TOOLTIPS.callsApiKey}>
+        <PasswordInput value={output.api_key} onChange={(v) => onChange({ ...output, api_key: v })} onReveal={onRevealApiKey} />
+      </Field>
+      <Field label="Slot" tooltip={OUTPUT_TOOLTIPS.callsSlot}>
+        <input
+          type="number"
+          min="1"
+          className={inputClass}
+          value={output.slot || ""}
+          onChange={(e) => onChange({ ...output, slot: Number(e.target.value) })}
+        />
+      </Field>
+      <Advanced of={output} keys={ADVANCED_CALLS} pathPrefix={pathPrefix} jumpTarget={jumpTarget}>
+        <div className={responsiveGrid2}>
+          <Field label="Bit rate" tooltip={OUTPUT_TOOLTIPS.callsBitrate}>
+            <select
+              className={inputClass}
+              value={output.bitrate ?? ""}
+              onChange={(e) => onChange({ ...output, bitrate: numberOrUndefined(e.target.value) })}
+            >
+              <option value="">Default (32 kb/s)</option>
+              <option value="32">32 kb/s</option>
+              <option value="16">16 kb/s</option>
+              {/* So that a value rtl_airband refuses shows as it is. */}
+              {output.bitrate !== undefined && ![16, 32].includes(output.bitrate) && <option value={output.bitrate}>{output.bitrate} kb/s</option>}
+            </select>
+          </Field>
+          <Field label="Shortest call to send (s)" tooltip={OUTPUT_TOOLTIPS.callsMinSeconds}>
+            <input
+              type="number"
+              step="0.1"
+              min="0"
+              className={inputClass}
+              placeholder="Default: 0"
+              value={output.min_call_seconds ?? ""}
+              onChange={(e) => onChange({ ...output, min_call_seconds: numberOrUndefined(e.target.value) })}
+            />
+          </Field>
+          <Field label="Longest call (s)" tooltip={OUTPUT_TOOLTIPS.callsMaxSeconds}>
+            <input
+              type="number"
+              className={inputClass}
+              placeholder="Default: 600"
+              value={output.max_call_seconds ?? ""}
+              onChange={(e) => onChange({ ...output, max_call_seconds: numberOrUndefined(e.target.value) })}
+            />
+          </Field>
+          <Field label="Silence that ends a call (s)" tooltip={OUTPUT_TOOLTIPS.callsMaxIdleSeconds}>
+            <input
+              type="number"
+              step="0.1"
+              min="0"
+              className={inputClass}
+              placeholder="Default: 0.5"
+              value={output.max_idle_seconds ?? ""}
+              onChange={(e) => onChange({ ...output, max_idle_seconds: numberOrUndefined(e.target.value) })}
+            />
+          </Field>
+          <Field label="Registration timeout (ms)" tooltip={OUTPUT_TOOLTIPS.callsPostTimeoutMs}>
+            <input
+              type="number"
+              className={inputClass}
+              placeholder="Default: 5000"
+              value={output.post_timeout_ms ?? ""}
+              onChange={(e) => onChange({ ...output, post_timeout_ms: numberOrUndefined(e.target.value) })}
+            />
+          </Field>
+          <Field label="Audio timeout (ms)" tooltip={OUTPUT_TOOLTIPS.callsPutTimeoutMs}>
+            <input
+              type="number"
+              className={inputClass}
+              placeholder="Default: 30000"
+              value={output.put_timeout_ms ?? ""}
+              onChange={(e) => onChange({ ...output, put_timeout_ms: numberOrUndefined(e.target.value) })}
+            />
+          </Field>
+          {/* Only for tests, so it shows only while it has a value that can be cleared. */}
+          {output.endpoint !== undefined && (
+            <Field label="Service address" tooltip={OUTPUT_TOOLTIPS.callsEndpoint}>
+              <input
+                className={inputClass}
+                value={output.endpoint}
+                onChange={(e) => onChange({ ...output, endpoint: e.target.value || undefined })}
+              />
+            </Field>
+          )}
+        </div>
+      </Advanced>
     </div>
   );
 }

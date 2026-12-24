@@ -105,16 +105,29 @@ jump to its field. The panel checks, among other things:
 
 ![A channel and its outputs](./screenshots/channel-editor.png)
 
-**Channels and outputs.** Every output type is a form: Icecast, file,
-UDP, PulseAudio, rdio-scanner uploads, mixers. Drag channels to reorder
-them. Duplicate copies a channel, output, device or mixer.
+**Channels and outputs.** Each output type has a form: Icecast, file, UDP,
+PulseAudio, Broadcastify Calls and mixers. The file form includes the
+rdio-scanner uploads. To change the order of the channels, drag them. To
+copy a channel, an output, a device or a mixer, click **Duplicate**.
+
+**Broadcastify Calls.** The output type `broadcastify_calls` sends each
+transmission of a channel to Broadcastify Calls. The editor offers it only
+if the rtl_airband version of the instance has this function.
+
+1. Get the system ID, the API key and the slot number from the page of your
+   node on broadcastify.com.
+2. Add an output to the channel, and select `broadcastify_calls`.
+3. Type the three values. Use a different slot for each channel.
+
+A scan channel and a mixer cannot have this output.
 
 **Pending restarts.** A yellow banner lists instances whose saved config
 isn't running yet, with a button to restart them all.
 
-**Passwords.** Icecast passwords and rdio-scanner API keys show as dots.
-Leave them alone and they're kept as they are; click **Show** to reveal
-one.
+**Passwords.** Icecast passwords and API keys show as dots. If you do not
+change the field, the panel keeps the value. To see the value, click
+**Show**. A copy of an output does not keep its password or its API key.
+Type it again in the copy.
 
 ## Applying changes without a restart
 

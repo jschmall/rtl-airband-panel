@@ -25,6 +25,9 @@ import type { ChannelTarget } from "../lib/channel-targets.js";
 
 const ADVANCED_SCAN_CHANNEL = ["modulations", "afc", "notch", "notch_q", "highpass", "lowpass", "tau"] as const;
 
+/** rtl_airband refuses this output in scan mode. */
+const NOT_IN_SCAN = ["broadcastify_calls"] as const;
+
 interface ScanChannelEditorProps {
   channel: ScanChannel;
   deviceIndex: number;
@@ -223,6 +226,7 @@ export const ScanChannelEditor = memo(function ScanChannelEditor({
             key={uiKeyOf(output, i)}
             output={output}
             outputIndex={i}
+            excludeTypes={NOT_IN_SCAN}
             onChange={handleOutputChange}
             onRemove={handleOutputRemove}
             onDuplicate={handleOutputDuplicate}

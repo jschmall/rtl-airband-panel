@@ -16,6 +16,7 @@ const FIXTURES: &[&str] = &[
     "../../fixtures/fork-features.conf",
     "tests/data/fork-v7.conf",
     "tests/data/fm-demod.conf",
+    "tests/data/broadcastify-calls.conf",
 ];
 
 #[test]

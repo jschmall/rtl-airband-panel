@@ -614,6 +614,20 @@ fn to_output(g: &[Setting], path: String) -> Result<Output> {
             disable: r.optional_bool("disable")?,
             unknown_settings: Vec::new(),
         }),
+        "broadcastify_calls" => Output::BroadcastifyCalls(BroadcastifyCallsOutput {
+            system_id: r.require_number("system_id")?,
+            api_key: r.require_string("api_key")?,
+            slot: r.require_number("slot")?,
+            bitrate: r.optional_number("bitrate")?,
+            min_call_seconds: r.optional_number("min_call_seconds")?,
+            max_call_seconds: r.optional_number("max_call_seconds")?,
+            max_idle_seconds: r.optional_number("max_idle_seconds")?,
+            post_timeout_ms: r.optional_number("post_timeout_ms")?,
+            put_timeout_ms: r.optional_number("put_timeout_ms")?,
+            endpoint: r.optional_string("endpoint")?,
+            disable: r.optional_bool("disable")?,
+            unknown_settings: Vec::new(),
+        }),
         other => return Err(r.err(format!("Output type '{other}' is not valid"))),
     };
     let unknown = r.unknown();
@@ -629,6 +643,7 @@ fn with_unknown(mut output: Output, unknown: Vec<Setting>) -> Output {
         Output::UdpStream(o) => &mut o.unknown_settings,
         Output::Mixer(o) => &mut o.unknown_settings,
         Output::MixerRemote(o) => &mut o.unknown_settings,
+        Output::BroadcastifyCalls(o) => &mut o.unknown_settings,
     };
     *slot = unknown;
     output
@@ -970,6 +985,20 @@ fn output_from_domain(output: &Output) -> Value {
         Output::MixerRemote(o) => {
             m.string("dest_path", &o.dest_path)
                 .int("stream_id", o.stream_id)
+                .opt_bool("disable", o.disable)
+                .unknown(&o.unknown_settings);
+        }
+        Output::BroadcastifyCalls(o) => {
+            m.int("system_id", o.system_id)
+                .string("api_key", &o.api_key)
+                .int("slot", o.slot)
+                .opt_int("bitrate", o.bitrate)
+                .opt_float("min_call_seconds", o.min_call_seconds)
+                .opt_float("max_call_seconds", o.max_call_seconds)
+                .opt_float("max_idle_seconds", o.max_idle_seconds)
+                .opt_int("post_timeout_ms", o.post_timeout_ms)
+                .opt_int("put_timeout_ms", o.put_timeout_ms)
+                .opt_string("endpoint", &o.endpoint)
                 .opt_bool("disable", o.disable)
                 .unknown(&o.unknown_settings);
         }
