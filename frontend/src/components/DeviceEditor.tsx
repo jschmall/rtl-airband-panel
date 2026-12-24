@@ -686,6 +686,7 @@ export const DeviceEditor = memo(function DeviceEditor({
                   <SortableChannelRow key={uiKeyOf(channel, i)} id={uiKeyOf(channel, i)}>
                     <ChannelEditor
                       channel={channel}
+                      autoPpm={device.auto_ppm !== undefined}
                       deviceIndex={deviceIndex}
                       channelIndex={i}
                       highlighted={justDuplicatedKey !== null && uiKeyOf(channel, i) === justDuplicatedKey}

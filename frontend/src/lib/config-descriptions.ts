@@ -79,6 +79,8 @@ export const CHANNEL_TOOLTIPS = {
     "How far a signal must be above the noise to open the squelch. The automatic value is approximately 10 dB. 0 keeps the squelch open. For one frequency in a scan list, -1 selects the automatic value. Do not also set the squelch level.",
   highpass: "Removes audio below this frequency, such as hum, from MP3 outputs. 0 stops the filter.",
   lowpass: "Removes audio above this frequency, such as hiss, from MP3 outputs. 0 stops the filter.",
+  ppmReference:
+    "Clear this for a digital channel that has no carrier, such as a P25 control channel. Its frequency readings can make the correction incorrect. The channel continues to play and record.",
   tauChannel: "The NFM de-emphasis time constant for this channel. If this field is empty, the channel uses the value of the device.",
   disable: "Off: rtl_airband ignores this channel. The settings stay in the config.",
   state: "Off: rtl_airband ignores this channel. Standby: the channel is loaded but off, and you can turn it on without a restart.",

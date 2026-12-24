@@ -45,6 +45,7 @@ pub fn label(key: &str) -> &str {
         "outputs" => "Outputs",
         "pidfile" => "PID file",
         "port" => "Port",
+        "ppm_reference" => "Use for automatic correction",
         "rdio_scanner_queue_depth" => "rdio-scanner queue size",
         "reserve_channels" => "Reserve channels",
         "reserve_inputs" => "Reserve inputs",

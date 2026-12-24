@@ -162,6 +162,16 @@ pub const ISSUE_HINTS: &[IssueHint] = &[
         "This number of channels can never agree, because the device does not have them. Reserve channels are included in the total. rtl_airband cannot start with this value.",
     ),
     h(
+        "auto-ppm-too-few-voting-channels",
+        "Select Use for automatic correction in more channels. Or decrease Minimum channels in agreement.",
+        "Automatic correction does not use a channel if that setting is clear. If too few channels remain, the correction cannot change. If there are also too few reserve channels, rtl_airband cannot start.",
+    ),
+    h(
+        "ppm-reference-scan",
+        "Remove ppm_reference from the .conf file.",
+        "A scan device has only one channel, so this setting has no use there. To stop the correction, set Automatic correction to Off.",
+    ),
+    h(
         "auto-ppm-correction-outside-limit",
         "Decrease Correction. Or increase Maximum correction, to not more than 100 ppm.",
         "Automatic correction starts from the value of Correction. rtl_airband cannot start if that value is more than the maximum.",

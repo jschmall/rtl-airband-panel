@@ -406,6 +406,7 @@ fn to_multichannel_channel(mut r: Reader) -> Result<MultichannelChannel> {
         tau: r.optional_number("tau")?,
         squelch_threshold: r.optional_number("squelch_threshold")?,
         squelch_snr_threshold: r.optional_number("squelch_snr_threshold")?,
+        ppm_reference: r.optional_bool("ppm_reference")?,
         disable: r.optional_bool("disable")?,
         enabled: r.optional_bool("enabled")?,
         outputs,
@@ -822,6 +823,7 @@ fn channel_from_domain(c: &Channel) -> Value {
                 .opt_int("tau", c.tau)
                 .opt_int("squelch_threshold", c.squelch_threshold)
                 .opt_int("squelch_snr_threshold", c.squelch_snr_threshold)
+                .opt_bool("ppm_reference", c.ppm_reference)
                 .opt_bool("disable", c.disable)
                 .opt_bool("enabled", c.enabled)
                 .unknown(&c.unknown_settings)

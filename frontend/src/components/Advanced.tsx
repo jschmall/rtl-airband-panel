@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Collapsible } from "./Collapsible.js";
-import { hasSetting, pathIsUnderKeys } from "../lib/advanced.js";
+import { hasDefaultOnSetting, hasSetting, pathIsUnderKeys } from "../lib/advanced.js";
 
 /**
  * Settings that most configs leave alone, closed until someone wants them. The
@@ -10,6 +10,7 @@ import { hasSetting, pathIsUnderKeys } from "../lib/advanced.js";
 export function Advanced<T extends object>({
   of,
   keys,
+  defaultOn = [],
   pathPrefix,
   jumpTarget,
   children,
@@ -18,11 +19,13 @@ export function Advanced<T extends object>({
   of: T;
   /** The settings inside. */
   keys: readonly (keyof T & string)[];
+  /** Those of `keys` that are on when absent, so that false counts as set. */
+  defaultOn?: readonly (keyof T & string)[];
   pathPrefix?: string;
   jumpTarget?: { path: string; nonce: number } | null;
   children: ReactNode;
 }) {
-  const count = keys.filter((k) => hasSetting(of[k])).length;
+  const count = keys.filter((k) => (defaultOn.includes(k) ? hasDefaultOnSetting : hasSetting)(of[k])).length;
   const jump = jumpTarget && pathPrefix !== undefined && pathIsUnderKeys(jumpTarget.path, pathPrefix, keys);
   return (
     <Collapsible

@@ -5,6 +5,21 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project doesn't publish to a registry, so versions are tracked via git tags
 (`vX.Y.Z`) rather than npm releases. Versions before 0.3.0 predate this file.
 
+## [0.6.88] - 2026-12-24
+
+### Added
+
+- **A channel can stay out of automatic correction** (`ppm_reference`, fork v7.8.0 and later).
+  The setting is **Use for automatic correction**, in the Advanced settings of a channel. The
+  editor shows it only if the device has automatic correction and the rtl_airband version of the
+  instance supports it.
+- The panel shows an error or a warning if too few channels remain for automatic correction. It
+  shows an error if a scan channel has `ppm_reference`, because rtl_airband cannot start with it.
+
+### Changed
+
+- The guide section about automatic correction uses Simplified Technical English.
+
 ## [0.6.87] - 2026-12-24
 
 ### Changed
