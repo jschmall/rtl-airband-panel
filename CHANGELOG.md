@@ -5,6 +5,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project doesn't publish to a registry, so versions are tracked via git tags
 (`vX.Y.Z`) rather than npm releases. Versions before 0.3.0 predate this file.
 
+## [0.6.87] - 2026-12-24
+
+### Changed
+
+- The "Apply live" picture in the README and the user guide shows the current panel design.
+- `serde_json` is now a development dependency of `airband-config`. Only the tests and an
+  example of that crate use it.
+
 ## [0.6.86] - 2026-12-23
 
 ### Fixed
