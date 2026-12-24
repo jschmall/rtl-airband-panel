@@ -7,6 +7,7 @@
  * generated structs carry only their fields; the tag lives on the `Output`
  * union), so `const o: FileOutput = { type: "file", ... }` keeps working.
  */
+import type { BroadcastifyCallsOutput as BroadcastifyCallsFields } from "../generated/BroadcastifyCallsOutput";
 import type { FileOutput as FileFields } from "../generated/FileOutput";
 import type { IcecastOutput as IcecastFields } from "../generated/IcecastOutput";
 import type { MixerOutput as MixerFields } from "../generated/MixerOutput";
@@ -36,5 +37,14 @@ export type IcecastOutput = { type: "icecast" } & IcecastFields;
 export type UdpStreamOutput = { type: "udp_stream" } & UdpStreamFields;
 export type MixerOutput = { type: "mixer" } & MixerFields;
 export type MixerRemoteOutput = { type: "mixer_remote" } & MixerRemoteFields;
+export type BroadcastifyCallsOutput = { type: "broadcastify_calls" } & BroadcastifyCallsFields;
 
-export type Output = PulseOutput | FileOutput | RawFileOutput | IcecastOutput | UdpStreamOutput | MixerOutput | MixerRemoteOutput;
+export type Output =
+  | PulseOutput
+  | FileOutput
+  | RawFileOutput
+  | IcecastOutput
+  | UdpStreamOutput
+  | MixerOutput
+  | MixerRemoteOutput
+  | BroadcastifyCallsOutput;

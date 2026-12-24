@@ -1,8 +1,9 @@
 //! Settings that need the jschmall/RTLSDR-Airband fork, checked only when
 //! the instance is known to run a build without them (`validate_config_for`
 //! with its feature list). A stock rtl_airband ignores most of them, which
-//! is a warning; the one it refuses to start with (a `mixer_remote` output,
-//! which its prefix match reads as a `mixer` output) is an error.
+//! is a warning; the ones it refuses to start with (a `mixer_remote` output,
+//! which its prefix match reads as a `mixer` output, and a
+//! `broadcastify_calls` output, which it does not know) are errors.
 //!
 //! A fork build's Features line also lists the optional drivers compiled in
 //! (`soapysdr`, and `mirisdr` until upstream v7.0.0 removed that driver), so
@@ -180,6 +181,11 @@ pub fn check(config: &RtlAirbandConfig, features: &[String], issues: &mut Issues
                     CODE,
                     path,
                     "A mixer_remote output needs the jschmall RTLSDR-Airband fork. The rtl_airband version of this instance cannot start with it. Remove the output or set it to Off.",
+                ),
+                Output::BroadcastifyCalls(o) if o.disable != Some(true) && g.missing("broadcastify_calls") => g.issues.error(
+                    CODE,
+                    path,
+                    "The rtl_airband version of this instance does not have Broadcastify Calls. It cannot start with this output. Remove the output or set it to Off.",
                 ),
                 Output::File(o) => {
                     if o.rdio_scanner.is_some() {

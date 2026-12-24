@@ -286,8 +286,8 @@ Then run `scripts/build-release.sh amd64` and check its unit tests pass.
   RTLSDR-Airband's own deprecation message).
 - **Versions.** Each file's version (ETag) is a 16-hex-digit SHA-256 prefix
   of its text; saves with a stale `If-Match` are refused with 409.
-- **Secrets.** Icecast passwords and rdio-scanner API keys are replaced by
-  `••••••••` in every API response and restored from disk when a client
+- **Secrets.** Icecast passwords, rdio-scanner API keys and Broadcastify
+  Calls API keys are replaced by `••••••••` in every API response and restored from disk when a client
   sends the sentinel back. Restoration runs on the request JSON before
   decoding, pairing outputs by the frontend's `_matchIndex` hint (load-time
   position, `-1` for a duplicate), channels by frequency, mixers by name.
@@ -652,7 +652,7 @@ Feature names are the fork's: `control_socket`, `device_status`,
 rtlsdr USB transfers sized to the sample rate, and the `buffer_size`
 device key), `auto_ppm_voting` (v7.3.0: the `auto_ppm_min_voters` and
 `auto_ppm_deadband_hz` device keys), plus build components
-(`rdio_scanner`, `soapysdr`, `pulseaudio`, `nfm`; `mirisdr` until upstream
+(`rdio_scanner`, `broadcastify_calls`, `soapysdr`, `pulseaudio`, `nfm`; `mirisdr` until upstream
 v7.0.0 removed the driver). `fork` itself covers small fork-only
 settings such as UDP `bit_depth`.
 

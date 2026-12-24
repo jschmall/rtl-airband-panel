@@ -18,6 +18,9 @@ import type { ChannelTarget } from "../lib/channel-targets.js";
 
 const ADVANCED_MIXER = ["highpass", "lowpass", "reserve_inputs"] as const;
 
+/** rtl_airband refuses these outputs on a mixer. */
+const NOT_IN_MIXER = ["mixer", "broadcastify_calls"] as const;
+
 interface MixerEditorProps {
   /** Remembers whether this section is open under this key; see Collapsible. */
   persistKey?: string;
@@ -176,7 +179,7 @@ export const MixerEditor = memo(function MixerEditor({
             key={uiKeyOf(output, i)}
             output={output}
             outputIndex={i}
-            excludeMixerType
+            excludeTypes={NOT_IN_MIXER}
             onChange={handleOutputChange}
             onRemove={handleOutputRemove}
             onDuplicate={handleOutputDuplicate}

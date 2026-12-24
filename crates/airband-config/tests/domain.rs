@@ -350,3 +350,47 @@ fn ppm_reference_round_trips_on_a_channel() {
     assert!(c.unknown_settings.is_empty());
     assert_eq!(text.matches("ppm_reference = false;").count(), 1);
 }
+
+#[test]
+fn broadcastify_calls_outputs_round_trip() {
+    let source =
+        std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/broadcastify-calls.conf"))
+            .unwrap();
+    let (d1, text, d2) = round_trip(&source);
+    assert_eq!(d1, d2);
+    let calls = |channel: usize| match &d1.devices[0].channels[channel].outputs()[0] {
+        Output::BroadcastifyCalls(o) => o.clone(),
+        other => panic!("{other:?}"),
+    };
+    let minimal =
+        BroadcastifyCallsOutput { system_id: 1234.0, api_key: "made-up-key".into(), slot: 1.0, ..Default::default() };
+    assert_eq!(calls(0), minimal);
+    let full = calls(1);
+    assert_eq!((full.bitrate, full.max_call_seconds, full.disable), (Some(16.0), Some(300.0), Some(true)));
+    assert_eq!(full.unknown_settings.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), ["future_calls_setting"]);
+    for line in [
+        "type = \"broadcastify_calls\";",
+        "slot = 2;",
+        "min_call_seconds = 0.5;",
+        "max_idle_seconds = 1.5;",
+        "put_timeout_ms = 20000;",
+        "endpoint = \"http://127.0.0.1:8080/call-upload\";",
+        "future_calls_setting = \"kept\";",
+    ] {
+        assert!(text.contains(line), "{line} not in:\n{text}");
+    }
+    // The JSON that the API and the browser use keeps everything too.
+    let json = serde_json::to_string(&d1).unwrap();
+    assert_eq!(serde_json::from_str::<RtlAirbandConfig>(&json).unwrap(), d1);
+}
+
+#[test]
+fn a_broadcastify_calls_output_without_a_required_key_is_refused() {
+    let source =
+        std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/broadcastify-calls.conf"))
+            .unwrap();
+    for line in ["system_id = 1234;", "api_key = \"made-up-key\";", "slot = 1;"] {
+        let err = parse_config_file(&source.replacen(line, "", 1)).unwrap_err().to_string();
+        assert!(err.contains(line.split(' ').next().unwrap()), "{err}");
+    }
+}

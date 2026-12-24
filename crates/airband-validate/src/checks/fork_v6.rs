@@ -362,6 +362,7 @@ fn report_outputs(report: &mut impl FnMut(&str, &[Setting], bool), prefix: &str,
             Output::UdpStream(o) => &o.unknown_settings,
             Output::Mixer(o) => &o.unknown_settings,
             Output::MixerRemote(o) => &o.unknown_settings,
+            Output::BroadcastifyCalls(o) => &o.unknown_settings,
         };
         report(&path, unknown, false);
     }

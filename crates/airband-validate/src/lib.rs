@@ -62,6 +62,7 @@ const CHECKS: &[Check] = &[
     fork_v6::auto_ppm,
     globals::fm_demod,
     outputs::tx_tag_idle_text,
+    outputs::broadcastify_calls,
 ];
 
 pub fn validate_config(config: &RtlAirbandConfig) -> ValidationResult {

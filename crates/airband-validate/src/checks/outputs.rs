@@ -5,6 +5,9 @@ use airband_config::domain::{Output, RtlAirbandConfig};
 use crate::types::Issues;
 use crate::view::{Owner, for_each_output_list, is_scan_device, js};
 
+/// The fork's max_call_seconds when the key is absent.
+const DEFAULT_MAX_CALL_SECONDS: f64 = 600.0;
+
 /// send_tx_tags is rejected on scan-mode channels (the frequency changes at
 /// runtime there; send_scan_freq_tags covers that). Mixers are exempt.
 pub fn send_tx_tags(config: &RtlAirbandConfig, issues: &mut Issues) {
@@ -172,6 +175,78 @@ pub fn mixer_remote_output_stream_id(config: &RtlAirbandConfig, issues: &mut Iss
                     format!("Stream ID is {}. It must be 0 or more.", js(o.stream_id)),
                 );
             }
+        }
+    });
+}
+
+/// The startup limits of a broadcastify_calls output, as in the fork's
+/// config.cpp and broadcastify_calls_config_error(). The fork skips an output
+/// with `disable`, so that one is left alone.
+pub fn broadcastify_calls(config: &RtlAirbandConfig, issues: &mut Issues) {
+    for_each_output_list(config, |prefix, outputs, owner| {
+        for (oi, output) in outputs.iter().enumerate() {
+            let Output::BroadcastifyCalls(o) = output else { continue };
+            if o.disable == Some(true) {
+                continue;
+            }
+            let path = format!("{prefix}.outputs[{oi}]");
+            match owner {
+                Owner::Channel { device, .. } if is_scan_device(device) => issues.error(
+                    "broadcastify-calls-scan-mode",
+                    &path,
+                    "A scan channel cannot upload to Broadcastify Calls. One slot must be one frequency.",
+                ),
+                Owner::Channel { .. } => {}
+                _ => issues.error(
+                    "broadcastify-calls-mixer",
+                    &path,
+                    "A mixer cannot upload to Broadcastify Calls. One slot must be one frequency.",
+                ),
+            }
+
+            let mut missing = |key: &str, is_missing: bool, message: &str| {
+                if is_missing {
+                    issues.error("broadcastify-calls-missing-value", format!("{path}.{key}"), message);
+                }
+            };
+            missing("system_id", o.system_id <= 0.0, "The Broadcastify Calls system ID must be more than 0.");
+            missing("api_key", o.api_key.is_empty(), "The Broadcastify Calls API key is empty.");
+            missing("slot", o.slot <= 0.0, "The Broadcastify Calls slot must be more than 0.");
+
+            let mut limit = |key: &str, ok: bool, message: &str| {
+                if !ok {
+                    issues.error("broadcastify-calls-invalid-value", format!("{path}.{key}"), message);
+                }
+            };
+            limit("bitrate", o.bitrate.is_none_or(|b| b == 16.0 || b == 32.0), "Bit rate must be 16 or 32 kb/s.");
+            limit(
+                "max_idle_seconds",
+                o.max_idle_seconds.is_none_or(|s| s > 0.0 && s <= 5.0),
+                "Silence that ends a call must be more than 0 s and not more than 5 s.",
+            );
+            let max_ok = o.max_call_seconds.is_none_or(|s| (1.0..=3600.0).contains(&s));
+            limit("max_call_seconds", max_ok, "Longest call must be from 1 s to 3600 s.");
+            let max = o.max_call_seconds.unwrap_or(DEFAULT_MAX_CALL_SECONDS);
+            limit(
+                "min_call_seconds",
+                o.min_call_seconds.is_none_or(|s| s >= 0.0) && (!max_ok || o.min_call_seconds.unwrap_or(0.0) < max),
+                "Shortest call to send must be 0 s or more, and less than Longest call.",
+            );
+            limit(
+                "post_timeout_ms",
+                o.post_timeout_ms.is_none_or(|t| t > 0.0 && t <= 15000.0),
+                "Registration timeout must be from 1 ms to 15000 ms.",
+            );
+            limit(
+                "put_timeout_ms",
+                o.put_timeout_ms.is_none_or(|t| t > 0.0 && t <= 180000.0),
+                "Audio timeout must be from 1 ms to 180000 ms.",
+            );
+            limit(
+                "endpoint",
+                o.endpoint.as_ref().is_none_or(|e| e.starts_with("https://") || e.starts_with("http://")),
+                "Service address must start with https:// or http://.",
+            );
         }
     });
 }
