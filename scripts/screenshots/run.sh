@@ -15,19 +15,19 @@
 # machine whose rtl_airband uses those paths), and drives headless Chromium
 # through shoot.cjs.
 #
-# Needs: cargo, npm, python3, node, and Playwright's Chromium. Set
-# CHROMIUM to the browser binary and PLAYWRIGHT_CORE to a playwright-core
-# package directory if they aren't the defaults below.
+# Needs: cargo, npm (after `npm ci`), python3, node, and the Chromium of the
+# pinned playwright-core (`npx playwright-core install chromium`). Set CHROMIUM
+# to use a different browser binary.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 data="${1:?usage: $0 DATA_DIR [OUT_DIR]}"
 out="${2:-docs/screenshots}"
 port="${PORT:-3107}"
-export CHROMIUM="${CHROMIUM:-$HOME/.cache/ms-playwright/chromium-1234/chrome-linux64/chrome}"
-export PLAYWRIGHT_CORE="${PLAYWRIGHT_CORE:-$(ls -d "$HOME"/.npm/_npx/*/node_modules/playwright-core 2>/dev/null | head -1)}"
-[ -x "$CHROMIUM" ] || { echo "set CHROMIUM to a Chromium binary" >&2; exit 1; }
-[ -d "$PLAYWRIGHT_CORE" ] || { echo "set PLAYWRIGHT_CORE to a playwright-core package directory" >&2; exit 1; }
+[ -d node_modules/playwright-core ] || { echo "playwright-core is not installed: run npm ci" >&2; exit 1; }
+# playwright-core knows which Chromium it needs and where it is installed.
+export CHROMIUM="${CHROMIUM:-$(node -p 'require("playwright-core").chromium.executablePath()')}"
+[ -x "$CHROMIUM" ] || { echo "$CHROMIUM not found: run npx playwright-core install chromium, or set CHROMIUM" >&2; exit 1; }
 [ -f "$data/stats.db" ] || { echo "$data/stats.db not found" >&2; exit 1; }
 
 tmp="$(mktemp -d)"
