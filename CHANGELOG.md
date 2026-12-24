@@ -5,6 +5,18 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project doesn't publish to a registry, so versions are tracked via git tags
 (`vX.Y.Z`) rather than npm releases. Versions before 0.3.0 predate this file.
 
+## [0.6.86] - 2026-12-23
+
+### Fixed
+
+- **The screenshot script finds its browser on each computer.** `scripts/screenshots/run.sh`
+  had a fixed path to one Chromium version and used `playwright-core` from the `npx` cache.
+  `playwright-core` is now a development dependency with a pinned version, and it gives the
+  path of its Chromium. `CHROMIUM` can still set a different browser. The script does not use
+  `PLAYWRIGHT_CORE` now.
+- `scripts/screenshots/shoot.cjs` uses the page texts and layout of v0.6.85. It stopped at the
+  Hardware page before.
+
 ## [0.6.85] - 2026-12-22
 
 ### Changed

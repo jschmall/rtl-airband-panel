@@ -2,16 +2,16 @@
 //
 //   node shoot.cjs PANEL_URL OUT_DIR
 //
-// CHROMIUM and PLAYWRIGHT_CORE (env) locate the browser and the
-// playwright-core package. The editor, Apply live and Stats shots use the
+// CHROMIUM (env) is the browser binary. The editor, Apply live and Stats shots use the
 // instance with the most channels (or EDITOR_INSTANCE).
 const path = require("path");
-const { chromium } = require(process.env.PLAYWRIGHT_CORE);
+const { chromium } = require("playwright-core");
 
 const [url, out] = process.argv.slice(2);
 const DESKTOP = { width: 1440, height: 1000 };
-const TALL = { width: 1440, height: 1200 };
 const PHONE = { width: 390, height: 844 };
+
+const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 async function main() {
   const instances = await (await fetch(`${url}/api/instances`)).json();
@@ -44,44 +44,44 @@ async function main() {
     await p.close();
   }
 
-  // Hardware: live readings from the fake control sockets, with seeded history.
+  // Hardware: live readings from the fake control sockets, with seeded history,
+  // and the details of the busiest instance's first SDR open.
   {
-    const p = await page(TALL);
+    const p = await page(DESKTOP);
     await p.goto(`${url}/hardware`);
-    await p.getByText("Live", { exact: true }).first().waitFor();
+    await p.getByText("Live data", { exact: true }).waitFor();
+    await p.getByRole("region", { name: new RegExp(`^${escapeRegExp(busiest)} `) }).first().getByRole("heading").getByRole("button").click();
     await p.waitForTimeout(4000);
     await shot(p, "hardware.png");
     await p.close();
   }
 
   // Instance editor: open the first device, change its gain so the bar
-  // predicts a live apply, and open the preview's details.
+  // predicts a live apply.
   const p = await page(DESKTOP);
   await p.goto(`${url}/instances/${encodeURIComponent(busiest)}?device=0`);
-  await p.getByRole("button", { name: /^Instance settings/ }).click();
-  await p.getByRole("button", { name: /^Service account/ }).click();
   const gain = p.getByLabel(/^Gain/).first();
   await gain.waitFor();
   const current = Number(await gain.inputValue()) || 30;
   await gain.fill(String(Math.round((current - 1.2) * 10) / 10));
   await p.getByText("Details", { exact: true }).waitFor();
-  await p.getByText("Details", { exact: true }).click();
   await p.waitForTimeout(800);
-  await p.getByRole("button", { name: /Device —/ }).first().scrollIntoViewIfNeeded();
   await p.evaluate(() => document.querySelector("main")?.scrollTo(0, 0));
   await shot(p, "instance-editor.png");
 
-  // One channel with its outputs.
+  // One channel with its outputs, the Icecast one open if there is one.
   const channel = p.getByRole("button", { name: /^Channel \d/ }).first();
   await channel.click();
   const section = channel.locator("xpath=ancestor::div[contains(@class, 'rounded')][1]");
+  const icecast = section.getByRole("button", { name: /^Output: icecast/ }).first();
+  if (await icecast.count()) await icecast.click();
   await section.evaluate((el) => el.scrollIntoView({ block: "start" }));
   await p.waitForTimeout(500);
   await shot(p, "channel-editor.png", { clip: await section.boundingBox() });
 
   // Apply live: the fake socket reports the gain change as applied.
   await p.getByRole("button", { name: "Apply live" }).click();
-  await p.getByText(/Applied live to|Applied \d+ change/).waitFor();
+  await p.getByText(/^All the changes are active in|changes? (is|are) active in/).first().waitFor();
   await p.evaluate(() => document.querySelector("main")?.scrollTo(0, 0));
   await p.waitForTimeout(500);
   await shot(p, "apply-live.png", { clip: { x: 0, y: 0, width: DESKTOP.width, height: 420 } });
@@ -94,9 +94,9 @@ async function main() {
     const opens = latest.filter((x) => x.metric === "channel_squelch_counter").sort((a, b) => b.value - a.value)[0];
     const s = await page(DESKTOP);
     await s.goto(`${url}/stats`);
-    await s.getByLabel("Device").selectOption(busiest);
+    await s.getByRole("combobox", { name: "Instance", exact: true }).selectOption(busiest);
     if (opens?.labels.freq) {
-      const channel = s.getByLabel("Channel");
+      const channel = s.getByRole("combobox", { name: "Channel", exact: true });
       const value = await channel.locator("option", { hasText: `${opens.labels.freq} MHz` }).first().getAttribute("value");
       if (value) await channel.selectOption(value);
     }

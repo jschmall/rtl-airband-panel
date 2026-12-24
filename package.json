@@ -1,6 +1,6 @@
 {
   "name": "rtl-airband-panel",
-  "version": "0.6.85",
+  "version": "0.6.86",
   "private": true,
   "license": "GPL-3.0-only",
   "workspaces": [
@@ -12,5 +12,8 @@
   "scripts": {
     "build": "npm run build --workspace=frontend",
     "test": "npm test --workspace=frontend"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1"
   }
 }
