@@ -198,25 +198,32 @@ device** goes to its settings.
 
 An RTL-SDR device can correct its own frequency error (fork v6.6.0 and
 later). In the device editor, set **Automatic correction** to **On**.
-rtl_airband then measures how far received carriers sit off-frequency
-while squelch is open, and every interval moves the correction a small
-step toward the median error. It starts from the device's **Correction**,
-so set that to your best known value.
+When the squelch is open, rtl_airband measures the frequency error of each
+received carrier. At each interval, it moves the correction a small step
+toward the median error. It starts from the **Correction** of the device.
+Set that to your best known value.
 
-- **Standby** keeps the setting in the config but
-  switched off. Adding the setting at all needs one restart; after that,
-  switching it on or off applies live.
-- **Nothing is saved by itself.** On the Hardware page, the device's
-  **Automatic correction** row shows the live correction next to the saved one. When
-  they differ, **Save N ppm to the config…** opens the editor with that value
-  filled in; review it, then Save or Apply live. After a restart, auto PPM
-  starts again from the saved value.
-- **If it goes wrong, it stops.** If the error grows after two
-  adjustments in a row, it puts the saved correction back and stops; the
-  Hardware page says why. Restart the instance to start it again.
+- **Standby** keeps the setting in the config, but the function is off.
+  When you add the setting, you must restart the instance one time. After
+  that, you can set it to on or off with **Apply live**.
+- **A channel can stay out of the correction** (fork v7.8.0 and later).
+  In the **Advanced** settings of the channel, clear **Use for automatic
+  correction**. Do this for a digital channel that has no carrier, such as
+  a P25 control channel. The channel continues to play and record. When you
+  apply this change live, the audio of that channel and of the channels
+  after it on the same device stops for a short time.
+- **The panel does not save the correction automatically.** On the Hardware page,
+  the **Automatic correction** row shows the live correction and the saved
+  correction. If they are different, click **Save N ppm to the config…**.
+  The editor opens with that value. Examine it, then click Save or Apply
+  live. After a restart, automatic correction starts from the saved value.
+- **It stops if the error increases.** If the error increases after two
+  adjustments in sequence, rtl_airband sets the saved correction again and
+  stops the function. The Hardware page shows the reason. Restart the
+  instance to start the function again.
 - **Continuous transmitters** (weather radio, control channels) need a
-  fixed **Squelch level** on their channel, or squelch never opens
-  and nothing is measured.
+  fixed **Squelch level** on their channel. Without it, the squelch does
+  not open and there are no measurements.
 
 Live readings need an instance running the bundled fork (v6.4.0 or later)
 with `control_socket_path` set. Other instances show their configured

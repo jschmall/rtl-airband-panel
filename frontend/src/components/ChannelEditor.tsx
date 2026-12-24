@@ -2,7 +2,7 @@ import { memo, useCallback, useMemo, useRef } from "react";
 import type { MultichannelChannel, Output } from "../types/config.js";
 import { Advanced } from "./Advanced.js";
 import { StateSelect } from "./StateSelect.js";
-import { Field } from "./Field.js";
+import { BoolField, Field } from "./Field.js";
 import { Collapsible } from "./Collapsible.js";
 import { OutputEditor } from "./OutputEditor.js";
 import { OffBadge, RowActions } from "./RowActions.js";
@@ -11,12 +11,14 @@ import { appendItem, duplicateAt, removeAt, updateAt } from "../lib/array-utils.
 import { defaultPulseOutput } from "../lib/defaults.js";
 import { numberOrUndefined } from "../lib/number-utils.js";
 import { CHANNEL_TOOLTIPS } from "../lib/config-descriptions.js";
+import { useForkFeature } from "../state/AirbandBuildContext.js";
 import { useCompact } from "../lib/use-media.js";
 import { cloneWithNewUiKeys, uiKeyOf } from "../lib/keys.js";
 import { pathStartsWith } from "../lib/validation-path.js";
 import type { ChannelTarget } from "../lib/channel-targets.js";
 
-const ADVANCED_CHANNEL = ["afc", "notch", "notch_q", "highpass", "lowpass", "tau"] as const;
+const DEFAULT_ON_CHANNEL = ["ppm_reference"] as const;
+const ADVANCED_CHANNEL = ["afc", "notch", "notch_q", "highpass", "lowpass", "tau", "ppm_reference"] as const;
 
 interface ChannelEditorProps {
   channel: MultichannelChannel;
@@ -27,6 +29,8 @@ interface ChannelEditorProps {
   onDuplicate: (key: string | number) => void;
   /** True for the brief window right after this channel was created by "Duplicate channel" -- see DeviceEditor's justDuplicatedKey. */
   highlighted?: boolean;
+  /** Whether the device is set up for automatic correction (its auto_ppm key is there). */
+  autoPpm?: boolean;
   pathPrefix: string;
   jumpTarget?: { path: string; nonce: number } | null;
   onRevealSecret?: (fieldPath: string) => Promise<string>;
@@ -43,6 +47,7 @@ export const ChannelEditor = memo(function ChannelEditor({
   onRemove,
   onDuplicate,
   highlighted,
+  autoPpm = false,
   pathPrefix,
   jumpTarget,
   onRevealSecret,
@@ -96,6 +101,7 @@ export const ChannelEditor = memo(function ChannelEditor({
   );
   const openSignal = jumpTarget && pathStartsWith(jumpTarget.path, pathPrefix) ? jumpTarget.nonce : undefined;
   const compact = useCompact();
+  const hasPpmReference = useForkFeature("ppm_reference");
   const channelName = `Channel ${(channel.freq / 1e6).toFixed(4)} MHz`;
   const channelTitle = `${channelName}${channel.label ? `: ${channel.label}` : ""}`;
   return (
@@ -224,7 +230,7 @@ export const ChannelEditor = memo(function ChannelEditor({
             />
           </Field>
         </div>
-        <Advanced of={channel} keys={ADVANCED_CHANNEL} pathPrefix={pathPrefix} jumpTarget={jumpTarget}>
+        <Advanced of={channel} keys={ADVANCED_CHANNEL} defaultOn={DEFAULT_ON_CHANNEL} pathPrefix={pathPrefix} jumpTarget={jumpTarget}>
           <div className={responsiveGrid4}>
             <Field label="AFC" tooltip={CHANNEL_TOOLTIPS.afc}>
               <input
@@ -283,6 +289,17 @@ export const ChannelEditor = memo(function ChannelEditor({
                 onChange={(e) => emitChange({ ...channel, tau: numberOrUndefined(e.target.value) })}
               />
             </Field>
+            {/* Also shown with a value already there, so that it can be cleared. */}
+            {((autoPpm && hasPpmReference) || channel.ppm_reference !== undefined) && (
+              <BoolField
+                label="Use for automatic correction"
+                tooltip={CHANNEL_TOOLTIPS.ppmReference}
+                requires="ppm_reference"
+                defaultValue
+                checked={channel.ppm_reference ?? true}
+                onChange={(v) => emitChange({ ...channel, ppm_reference: v ? undefined : false })}
+              />
+            )}
           </div>
         </Advanced>
       </div>

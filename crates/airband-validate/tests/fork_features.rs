@@ -147,6 +147,24 @@ fn auto_ppm_needs_fork_v6_6() {
 }
 
 #[test]
+fn ppm_reference_needs_fork_v7_8() {
+    let config = devices_config(&format!(
+        r#"{{ type = "rtlsdr"; serial = "1"; gain = 29; auto_ppm = true; {} }}"#,
+        CHANNELS.replace("{ freq", "{ ppm_reference = false; freq")
+    ));
+    let before: Vec<String> =
+        BUNDLED_V7_1.iter().map(|s| s.to_string()).chain(std::iter::once("auto_ppm_voting".to_string())).collect();
+    let ours = |features: &[String]| {
+        let mut got = fork_issues(&validate_config_for(&config, Some(features)));
+        got.retain(|(_, path)| path.contains("ppm_reference"));
+        got
+    };
+    assert_eq!(ours(&before), [(Severity::Warning, "$.devices[0].channels[0].ppm_reference".to_string())]);
+    let after: Vec<String> = before.into_iter().chain(std::iter::once("ppm_reference".to_string())).collect();
+    assert_eq!(ours(&after), []);
+}
+
+#[test]
 fn auto_ppm_voting_keys_need_fork_v7_3() {
     let config = devices_config(&format!(
         r#"{{ type = "rtlsdr"; serial = "1"; gain = 29; auto_ppm = true; auto_ppm_min_voters = 1; auto_ppm_deadband_hz = 50; {CHANNELS} }}"#

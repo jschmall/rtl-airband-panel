@@ -2,4 +2,9 @@
 import type { Output } from "./Output";
 import type { Setting } from "./Setting";
 
-export type MultichannelChannel = { freq: number, label?: string, bandwidth?: number, ampfactor?: number, afc?: number, modulation?: string, ctcss?: number, notch?: number, notch_q?: number, highpass?: number, lowpass?: number, tau?: number, squelch_threshold?: number, squelch_snr_threshold?: number, disable?: boolean, enabled?: boolean, outputs: Array<Output>, unknown_settings?: Array<Setting>, };
+export type MultichannelChannel = { freq: number, label?: string, bandwidth?: number, ampfactor?: number, afc?: number, modulation?: string, ctcss?: number, notch?: number, notch_q?: number, highpass?: number, lowpass?: number, tau?: number, squelch_threshold?: number, squelch_snr_threshold?: number, 
+/**
+ * False: auto_ppm ignores this channel's frequency readings (fork v7.8.0+,
+ * `ppm_reference`). Not valid in scan mode.
+ */
+ppm_reference?: boolean, disable?: boolean, enabled?: boolean, outputs: Array<Output>, unknown_settings?: Array<Setting>, };

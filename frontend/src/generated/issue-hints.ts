@@ -113,6 +113,14 @@ export const ISSUE_HINTS: Readonly<Record<string, IssueHint>> = {
     summary: "Decrease Minimum channels in agreement. Or increase the number of channels or reserve channels.",
     detail: "This number of channels can never agree, because the device does not have them. Reserve channels are included in the total. rtl_airband cannot start with this value.",
   },
+  "auto-ppm-too-few-voting-channels": {
+    summary: "Select Use for automatic correction in more channels. Or decrease Minimum channels in agreement.",
+    detail: "Automatic correction does not use a channel if that setting is clear. If too few channels remain, the correction cannot change. If there are also too few reserve channels, rtl_airband cannot start.",
+  },
+  "ppm-reference-scan": {
+    summary: "Remove ppm_reference from the .conf file.",
+    detail: "A scan device has only one channel, so this setting has no use there. To stop the correction, set Automatic correction to Off.",
+  },
   "auto-ppm-correction-outside-limit": {
     summary: "Decrease Correction. Or increase Maximum correction, to not more than 100 ppm.",
     detail: "Automatic correction starts from the value of Correction. rtl_airband cannot start if that value is more than the maximum.",

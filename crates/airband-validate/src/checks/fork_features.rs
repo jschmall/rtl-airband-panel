@@ -135,6 +135,14 @@ pub fn check(config: &RtlAirbandConfig, features: &[String], issues: &mut Issues
                 Channel::Multichannel(c) => c.enabled,
                 Channel::Scan(c) => c.enabled,
             };
+            if matches!(channel, Channel::Multichannel(c) if c.ppm_reference == Some(false)) {
+                g.ignored_needs(
+                    "ppm_reference",
+                    "This setting needs fork v7.8.0 or newer.",
+                    format!("$.devices[{di}].channels[{ci}].ppm_reference"),
+                    "Automatic correction uses this channel.",
+                );
+            }
             if enabled == Some(false) {
                 g.ignored(
                     "control_socket",

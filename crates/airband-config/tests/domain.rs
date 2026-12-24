@@ -338,3 +338,15 @@ fn invalid_fm_demod_is_kept_for_validation_to_flag() {
         assert!(err.contains("fm_demod"), "{bad}: {err}");
     }
 }
+
+#[test]
+fn ppm_reference_round_trips_on_a_channel() {
+    let source =
+        fixture("151719.conf").replacen("\n        freq = ", "\n        ppm_reference = false;\n        freq = ", 1);
+    let (d1, text, d2) = round_trip(&source);
+    assert_eq!(d1, d2);
+    let Channel::Multichannel(c) = &d1.devices[0].channels[0] else { panic!() };
+    assert_eq!(c.ppm_reference, Some(false));
+    assert!(c.unknown_settings.is_empty());
+    assert_eq!(text.matches("ppm_reference = false;").count(), 1);
+}

@@ -367,6 +367,54 @@ fn auto_ppm_min_voters_must_fit_the_channels_and_reserve() {
 }
 
 #[test]
+fn channels_that_opt_out_of_auto_ppm_do_not_count_as_voters() {
+    let issues = |opt_out: usize, extra: &str| {
+        let mut channels = TWO_CHANNELS.to_string();
+        for freq in ["119500000", "120500000"].iter().take(opt_out) {
+            channels = channels.replace(&format!("freq = {freq};"), &format!("freq = {freq}; ppm_reference = false;"));
+        }
+        let source = format!(
+            r#"{GLOBALS}
+devices: ({{ type = "rtlsdr"; serial = "1"; gain = 29; {channels} {extra} }});"#
+        );
+        let config = airband_config::parse_config_file(&source).unwrap();
+        let result = validate_config(&config);
+        result.errors.into_iter().chain(result.warnings).filter(|i| i.code.contains("ppm")).collect::<Vec<_>>()
+    };
+    const CODE: &str = "auto-ppm-too-few-voting-channels";
+    assert!(issues(1, "auto_ppm = true;").is_empty());
+    let got = issues(1, "auto_ppm = true; auto_ppm_min_voters = 2;");
+    assert_eq!(codes(&got), [(CODE, "$.devices[0].auto_ppm", Severity::Error)]);
+    assert!(
+        got[0]
+            .message
+            .starts_with("The number of channels that automatic correction can use is 1, but it must be 2 or more.")
+    );
+    // The default minimum is 1, so the fork also refuses a device with no voter.
+    assert_eq!(codes(&issues(2, "auto_ppm = true;")), [(CODE, "$.devices[0].auto_ppm", Severity::Error)]);
+    // A reserved slot lets it start, but nothing can vote yet.
+    assert_eq!(
+        codes(&issues(2, "auto_ppm = true; reserve_channels = 1;")),
+        [(CODE, "$.devices[0].auto_ppm", Severity::Warning)]
+    );
+    assert!(issues(2, "").is_empty());
+    assert!(issues(2, "auto_ppm = true; disable = true;").is_empty());
+}
+
+#[test]
+fn ppm_reference_in_scan_mode_is_an_error() {
+    let source = format!(
+        r#"{GLOBALS}
+devices: ({{ type = "rtlsdr"; serial = "1"; gain = 29; mode = "scan"; auto_ppm = true;
+  channels: ( {{ freqs = ( 119500000, 120500000 ); ppm_reference = false; outputs: ( {{ type = "file"; directory = "/tmp"; filename_template = "a"; }} ); }} );
+}});"#
+    );
+    let config = airband_config::parse_config_file(&source).unwrap();
+    let got: Vec<_> = validate_config(&config).errors;
+    assert_eq!(codes(&got), [("ppm-reference-scan", "$.devices[0].channels[0].ppm_reference", Severity::Error)]);
+}
+
+#[test]
 fn auto_ppm_min_voters_must_be_one_in_scan_mode() {
     let scan = |extra: &str| {
         let source = format!(

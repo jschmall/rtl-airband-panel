@@ -192,6 +192,9 @@ pub struct MultichannelChannel {
     pub tau: Option<f64>,
     pub squelch_threshold: Option<f64>,
     pub squelch_snr_threshold: Option<f64>,
+    /// False: auto_ppm ignores this channel's frequency readings (fork v7.8.0+,
+    /// `ppm_reference`). Not valid in scan mode.
+    pub ppm_reference: Option<bool>,
     pub disable: Option<bool>,
     pub enabled: Option<bool>,
     pub outputs: Vec<Output>,

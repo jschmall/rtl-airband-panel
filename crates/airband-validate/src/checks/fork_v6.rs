@@ -10,8 +10,8 @@ use airband_config::labels::label;
 
 use crate::constants::{
     AUTO_PPM_DEADBAND_HZ_RANGE, AUTO_PPM_INTERVAL_RANGE, AUTO_PPM_MAX_PPM_RANGE, AUTO_PPM_MAX_STEP_RANGE,
-    AUTO_PPM_MIN_VOTERS_RANGE, DEFAULT_AUTO_PPM_MAX_PPM, DEFAULT_SPLIT_MAX_FILE_TIME, DEFAULT_SPLIT_MAX_IDLE_TIME,
-    DEFAULT_SPLIT_MIN_FILE_TIME, DEFAULT_SPLIT_TX_DROP_SHORTER_THAN,
+    AUTO_PPM_MIN_VOTERS_RANGE, DEFAULT_AUTO_PPM_MAX_PPM, DEFAULT_AUTO_PPM_MIN_VOTERS, DEFAULT_SPLIT_MAX_FILE_TIME,
+    DEFAULT_SPLIT_MAX_IDLE_TIME, DEFAULT_SPLIT_MIN_FILE_TIME, DEFAULT_SPLIT_TX_DROP_SHORTER_THAN,
 };
 use crate::types::Issues;
 use crate::view::{Owner, for_each_output_list, is_scan_device, js};
@@ -239,13 +239,20 @@ pub fn auto_ppm(config: &RtlAirbandConfig, issues: &mut Issues) {
 
 /// The fork's startup limits on auto_ppm_min_voters (fork v7.3.0, config.cpp).
 /// It never parses a disabled device, so those are left alone. Capacity counts
-/// every entry in `channels`, disabled ones too, like its `getLength()`.
+/// every entry in `channels`, disabled ones too, except those that opt out of
+/// the vote (`ppm_reference = false`, fork v7.8.0).
 fn min_voters(d: &Device, path: &str, issues: &mut Issues) {
-    let Some(voters) = d.auto_ppm_min_voters else { return };
+    let opted_out =
+        d.channels.iter().filter(|c| matches!(c, Channel::Multichannel(c) if c.ppm_reference == Some(false))).count();
+    if d.auto_ppm_min_voters.is_none() && opted_out == 0 {
+        return;
+    }
+    let voters = d.auto_ppm_min_voters.unwrap_or(DEFAULT_AUTO_PPM_MIN_VOTERS);
     let (lo, hi) = AUTO_PPM_MIN_VOTERS_RANGE;
     if d.disable == Some(true) || !(lo..=hi).contains(&voters) {
         return;
     }
+    let device_path = path;
     let path = format!("{path}.auto_ppm_min_voters");
     if is_scan_device(d) {
         if voters > 1.0 {
@@ -253,8 +260,22 @@ fn min_voters(d: &Device, path: &str, issues: &mut Issues) {
         }
         return;
     }
-    let capacity = d.channels.len() as f64 + d.reserve_channels.unwrap_or(0.0).max(0.0);
-    if voters > capacity {
+    let voting = (d.channels.len() - opted_out) as f64;
+    let capacity = voting + d.reserve_channels.unwrap_or(0.0).max(0.0);
+    if opted_out > 0 && voters > voting {
+        let message = format!(
+            "The number of channels that automatic correction can use is {}, but it must be {} or more. In the Advanced settings of a channel, select Use for automatic correction.",
+            js(voting),
+            js(voters)
+        );
+        let path = format!("{device_path}.auto_ppm");
+        // Reserved slots let the fork start, but it cannot correct anything until they are filled.
+        if voters > capacity {
+            issues.error("auto-ppm-too-few-voting-channels", path, message);
+        } else {
+            issues.warning("auto-ppm-too-few-voting-channels", path, message);
+        }
+    } else if voters > capacity {
         issues.error(
             "auto-ppm-min-voters-over-capacity",
             path,
@@ -273,6 +294,15 @@ pub fn unknown_settings(config: &RtlAirbandConfig, issues: &mut Issues) {
     let mut report = |path: &str, settings: &[Setting], is_channel: bool| {
         for s in settings {
             let setting_path = format!("{path}.{}", s.name);
+            // Only a scan channel can have it here: it is modelled on the others.
+            if is_channel && s.name == "ppm_reference" {
+                issues.error(
+                    "ppm-reference-scan",
+                    setting_path,
+                    "rtl_airband cannot start with ppm_reference in scan mode. Remove it from the config file.",
+                );
+                continue;
+            }
             if is_channel && s.name == "squelch" {
                 issues.warning(
                     "squelch-deprecated",
