@@ -260,33 +260,38 @@ restarts the instance.
 
 ## Errors
 
-The **Errors** page is a running record of what went wrong on every
-instance, newest first, kept for as long as stats history (7 days by
-default). It collects:
+The **Errors** page is a record of the problems of all instances. The newest
+entry is first. The panel keeps the entries for the same time as the
+statistics (7 days by default). The page contains these entries:
 
-- **Log errors and warnings** from each instance's systemd journal. With
-  JSON logging on, rtl_airband's own level is used. Without it, lines are
-  picked out by words like *error*, *failed* or *lost connection* and
-  tagged **Found by keyword**. The same line repeated within a minute is
-  shown once, with a repeat count.
-- **Counter increases**: Icecast disconnects, failed writes, encodes and
-  uploads, dropped UDP packets, buffer overflows and output overruns. Each
-  counter is listed at most once a minute, with the increases added up.
-- **systemd problems**: an instance's service failing, stopping, or
-  restarting without the panel asking (after a crash, or from
-  `systemctl`).
+- **Log errors and warnings.** They come from the systemd journal of each
+  instance. If JSON logs are on, the panel uses the level that rtl_airband
+  gives. If they are off, the panel finds the lines by words such as *error*,
+  *failed* or *lost connection*. These entries show **Found by keyword**. If
+  the same problem occurs again in one minute, the panel counts it and does
+  not add an entry.
+- **Counter increases.** Examples are Icecast disconnections, files and
+  uploads that failed, lost UDP packets, buffer overflows and output overruns.
+  Each counter has a maximum of one entry in a minute, with the sum of the
+  increases.
+- **systemd problems.** The service of an instance failed, stopped or
+  restarted, and the panel did not cause it.
 
-Restarts and live applies are drawn as dividers across the list, so you
-can tell whether a problem started before or after a change. Filter by
-instance or show errors only. A blue bar marks entries that are new since
-you last opened the page in this browser. **How to correct this** on an entry
-shows its possible causes; the full guide is below the list.
+Lines across the list show each restart and each change that you applied
+live. Thus, you can see if a problem started before or after a change. You can
+show one instance only, or errors only. A blue bar shows the entries that are
+new after your last visit in this browser. To see the possible causes of an
+entry, click **How to correct this**. The full guide is below the list.
 
-The **Errors** link in the left-hand menu counts the errors and warnings
-nobody has acknowledged yet. **Acknowledge all** clears the list and the
-count, for every instance and in every browser; only what happens
-afterwards shows up again. Nothing is deleted: tick **Show acknowledged
-errors** to see earlier entries, dimmed.
+**Slow outputs.** With RTLSDR-Airband v7.9.0 and later, a log line that starts
+with `Output thread held` shows which output stopped the other outputs. If
+this takes more than 125 ms, audio is lost. The **Output counters** on the
+Statistics page show how frequently this occurred for each output.
+
+The **Errors** link in the menu shows the number of errors and warnings that
+nobody acknowledged. To clear the list and the number, click **Acknowledge
+all**. This applies to all instances and all browsers. The panel does not
+delete the entries. To see them again, select **Show acknowledged errors**.
 
 ## Themes and phones
 

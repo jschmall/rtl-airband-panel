@@ -30,6 +30,15 @@ const DEVICE_METRIC_TOOLTIPS: Record<string, string> = {
   pulse_disconnect_count: "The number of times that this output lost its connection to PulseAudio.",
   rdio_scanner_queue_drop_count: "The number of recordings that rtl_airband did not upload because the queue was full. All rdio-scanner outputs of this instance use the same queue.",
   rdio_scanner_upload_failure_count: "The number of uploads that failed after all the tries. This includes all rdio-scanner outputs of this instance.",
+  output_slow_count:
+    "The number of times that this output stopped all outputs for 100 ms or longer. If the time is more than 125 ms, audio is lost. The log shows the cause.",
+  broadcastify_calls_uploaded_count: "The number of calls that rtl_airband sent with their audio. This includes all Broadcastify Calls outputs of this instance.",
+  broadcastify_calls_duplicate_count: "The number of calls that Broadcastify had before. This is not a problem.",
+  broadcastify_calls_rejected_count: "The number of calls that Broadcastify refused. After it refuses a system or a slot, rtl_airband does not send the next calls, and they are in this number too.",
+  broadcastify_calls_late_count: "The number of calls that Broadcastify did not get within 15 seconds. Make sure that the clock of the computer is correct.",
+  broadcastify_calls_queue_drop_count: "The number of calls that rtl_airband discarded because the queue was full.",
+  broadcastify_calls_register_failure_count: "The number of calls with no answer, or an unknown answer, from Broadcastify.",
+  broadcastify_calls_audio_failure_count: "The number of calls that Broadcastify accepted, but whose audio rtl_airband could not send.",
   centerfreq_retune_failure_count:
     "The number of times that the SDR did not accept a new frequency. The SDR continues to operate. If this value increases, examine the SDR and its USB connection.",
   device_ppm_correction: "The frequency correction that the SDR uses now. Automatic correction can change it.",

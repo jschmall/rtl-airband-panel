@@ -165,7 +165,7 @@ function EventRow({
             </Tooltip>
           )}
           {repeated > 0 && (
-            <Tooltip content="The log had the same line this number of times in the minute before." className={HINT_CLASS}>
+            <Tooltip content="The log showed the same problem this number of times in the minute before." className={HINT_CLASS}>
               +{repeated} times
             </Tooltip>
           )}

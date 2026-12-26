@@ -49,6 +49,14 @@ const FRIENDLY_METRIC_LABELS: Record<string, string> = {
   pulse_disconnect_count: "PulseAudio disconnections",
   rdio_scanner_queue_drop_count: "Uploads lost from the rdio-scanner queue",
   rdio_scanner_upload_failure_count: "rdio-scanner upload failures",
+  output_slow_count: "Slow output events",
+  broadcastify_calls_uploaded_count: "Calls sent to Broadcastify",
+  broadcastify_calls_duplicate_count: "Calls that Broadcastify had before",
+  broadcastify_calls_rejected_count: "Calls that Broadcastify refused",
+  broadcastify_calls_late_count: "Calls sent too late to Broadcastify",
+  broadcastify_calls_queue_drop_count: "Calls lost from the Broadcastify queue",
+  broadcastify_calls_register_failure_count: "Calls that Broadcastify did not register",
+  broadcastify_calls_audio_failure_count: "Broadcastify calls without audio",
 };
 
 /** Friendly display name for a metric, falling back to titleCaseMetric() for anything not in the map -- never hard-fails on an unlisted metric. */

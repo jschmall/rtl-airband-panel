@@ -125,6 +125,11 @@ fn metric_title(metric: &str) -> &str {
         "pulse_disconnect_count" => "PulseAudio disconnects",
         "rdio_scanner_queue_drop_count" => "Recordings discarded from the rdio-scanner queue",
         "rdio_scanner_upload_failure_count" => "rdio-scanner upload failures",
+        "broadcastify_calls_rejected_count" => "Calls that Broadcastify refused",
+        "broadcastify_calls_late_count" => "Calls sent too late to Broadcastify",
+        "broadcastify_calls_queue_drop_count" => "Calls lost from the Broadcastify queue",
+        "broadcastify_calls_register_failure_count" => "Calls that Broadcastify did not register",
+        "broadcastify_calls_audio_failure_count" => "Broadcastify calls without audio",
         "buffer_overflow_count" => "Buffer overflows",
         "output_overrun_count" => "Output overruns",
         other => other,
@@ -164,6 +169,17 @@ fn without_host(line: &LogLine) -> &str {
         Some((_, rest)) if rest.contains(": ") => rest,
         _ => &line.message,
     }
+}
+
+/// What counts as the same line for [`REPEAT_WINDOW`]. The fork's "Output
+/// thread held" line has a new time in each copy, so the output in it is
+/// compared, not the text:
+/// `Output thread held for 1912 ms (CPU 3 ms) from 14:03:09.128 PST by file output 1 of device 0 channel 2 (154.265 MHz): open 1902 ms`
+fn repeat_key(message: &str) -> &str {
+    let Some((_, held)) = message.split_once("Output thread held for ") else { return message };
+    let Some((_, output)) = held.split_once(" by ") else { return message };
+    let end = [" (", ": ", ". "].iter().filter_map(|s| output.find(s)).min().unwrap_or(output.len());
+    &output[..end]
 }
 
 impl EventLog {
@@ -270,8 +286,8 @@ impl EventLog {
     }
 
     /// Takes one journal line; keeps it if it classifies as an error or
-    /// warning. The same line again within [`REPEAT_WINDOW`] is counted, not
-    /// stored, and the count rides along on its next stored copy.
+    /// warning. The same line (see [`repeat_key`]) again within
+    /// [`REPEAT_WINDOW`] is counted, not stored, and the count rides along on its next stored copy.
     pub fn log_line(&self, instance: &str, line: &LogLine) {
         let message = without_host(line);
         let Some(class) = classify_log_line(line.level.as_deref(), message) else { return };
@@ -280,7 +296,7 @@ impl EventLog {
             if lines.len() > 2000 {
                 lines.retain(|_, r| r.last_emit.is_some_and(|t| t.elapsed() < REPEAT_WINDOW * 10));
             }
-            let r = lines.entry((instance.to_string(), message.to_string())).or_default();
+            let r = lines.entry((instance.to_string(), repeat_key(message).to_string())).or_default();
             if r.last_emit.is_some_and(|t| t.elapsed() < REPEAT_WINDOW) {
                 r.suppressed += 1;
                 return;
@@ -535,6 +551,30 @@ mod tests {
         assert_eq!(events[1].detail.as_ref().unwrap()["heuristic"], true);
         assert_eq!(events[0].severity, "error");
         assert_eq!(events[0].detail.as_ref().unwrap()["heuristic"], false);
+    }
+
+    #[test]
+    fn slow_output_lines_are_folded_for_each_output() {
+        let (_d, log, _rx) = log();
+        let held = |ms: u32, by: &str| {
+            for level in [Some("warning".to_string()), None] {
+                let prefix = if level.is_some() { "" } else { "dev01 rtl_airband[9]: " };
+                let message =
+                    format!("{prefix}Output thread held for {ms} ms (CPU 3 ms) from 14:03:09.{ms} PST by {by}");
+                log.log_line("a", &LogLine { timestamp: "t".into(), message, level });
+            }
+        };
+        held(101, "file output 1 of device 0 channel 2 (154.265 MHz): directory 2 ms, open 98 ms");
+        held(102, "file output 1 of device 0 channel 2 (154.280 MHz): open 99 ms. Not logged since the last line: 4");
+        held(103, "file output 1 of device 0 channel 21 (154.265 MHz)");
+        held(104, "icecast output 1 of mixer 3");
+        held(105, "icecast output 1 of mixer 3. Not logged since the last line: 4");
+        held(106, "all outputs together, no single one was slow");
+        held(107, "all outputs together, no single one was slow");
+        let events = log.list(Some("a"), None, 20).unwrap();
+        let stored: Vec<&str> = events.iter().rev().map(|e| &e.message[23..26]).collect();
+        assert_eq!(stored, ["101", "103", "104", "106"], "{events:?}");
+        assert!(events.iter().all(|e| e.severity == "warning"));
     }
 
     #[test]

@@ -110,8 +110,9 @@ impl BaselineIndex {
 /// Summed into output_failure_total (excludes icecast_backlog_exceeded_count,
 /// a subset of icecast_disconnect_count, pulse under/overflows, which are
 /// expected under normal load, and icecast_metadata_failure_count, which
-/// doesn't affect audio and is logged as a warning anyway).
-const OUTPUT_FAILURE_METRICS: [&str; 7] = [
+/// doesn't affect audio and is logged as a warning anyway, and
+/// output_slow_count, because output_overrun_count reports the lost audio).
+const OUTPUT_FAILURE_METRICS: [&str; 12] = [
     "icecast_disconnect_count",
     "lame_encode_failure_count",
     "file_write_failure_count",
@@ -119,6 +120,11 @@ const OUTPUT_FAILURE_METRICS: [&str; 7] = [
     "pulse_disconnect_count",
     "rdio_scanner_queue_drop_count",
     "rdio_scanner_upload_failure_count",
+    "broadcastify_calls_rejected_count",
+    "broadcastify_calls_late_count",
+    "broadcastify_calls_queue_drop_count",
+    "broadcastify_calls_register_failure_count",
+    "broadcastify_calls_audio_failure_count",
 ];
 
 pub struct StatsService {
