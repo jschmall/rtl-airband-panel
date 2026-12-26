@@ -19,7 +19,7 @@ dependencies = [
 
 [[package]]
 name = "airband-config"
-version = "0.6.94"
+version = "0.6.95"
 dependencies = [
  "regex",
  "serde",
@@ -31,7 +31,7 @@ dependencies = [
 
 [[package]]
 name = "airband-supervisor"
-version = "0.6.94"
+version = "0.6.95"
 dependencies = [
  "airband-config",
  "async-trait",
@@ -45,7 +45,7 @@ dependencies = [
 
 [[package]]
 name = "airband-validate"
-version = "0.6.94"
+version = "0.6.95"
 dependencies = [
  "airband-config",
  "serde",
@@ -55,7 +55,7 @@ dependencies = [
 
 [[package]]
 name = "airband-wasm"
-version = "0.6.94"
+version = "0.6.95"
 dependencies = [
  "airband-config",
  "airband-validate",
@@ -1241,7 +1241,7 @@ checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
 
 [[package]]
 name = "rtl-airband-panel"
-version = "0.6.94"
+version = "0.6.95"
 dependencies = [
  "airband-config",
  "airband-supervisor",
@@ -1410,9 +1410,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.154"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "itoa",
  "memchr",

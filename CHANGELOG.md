@@ -5,6 +5,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project doesn't publish to a registry, so versions are tracked via git tags
 (`vX.Y.Z`) rather than npm releases. Versions before 0.3.0 predate this file.
 
+## [0.6.95] - 2026-12-26
+
+### Security
+
+- **The `serde_json` library changes from 1.0.154 to 1.0.157.** This corrects three published
+  security problems: RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659.
+- **A special request cannot stop the panel.** Before, a request with special nested JSON stopped
+  the full program (RUSTSEC-2026-0650). If the panel has a password, only a user with the password
+  could do this. If it does not, each computer that can connect to the panel could do this.
+
 ## [0.6.94] - 2026-12-26
 
 ### Changed

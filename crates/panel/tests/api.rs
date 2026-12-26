@@ -352,6 +352,27 @@ async fn unknown_settings_round_trip_through_the_api() {
     assert_eq!(back["unknown_settings"][0]["name"], "future_key");
 }
 
+/// RUSTSEC-2026-0650: with serde_json before 1.0.157, axum's `raw_value`
+/// feature let this body pass the nesting limit and overflow the stack, which
+/// stops the whole process.
+#[tokio::test]
+async fn deeply_nested_raw_value_body_is_refused() {
+    let mut body = "1".to_string();
+    for _ in 0..300 {
+        let text =
+            format!("{}{body}{}", "[".repeat(120), "]".repeat(120)).replace('\\', "\\u005c").replace('"', "\\u0022");
+        body = format!(r#"{{"$serde_json::private::RawValue":"{text}"}}"#);
+    }
+    let h = harness(&[]);
+    let req = Request::post("/api/instances/alpha/validate")
+        .header(header::HOST, "localhost:3000")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(body))
+        .unwrap();
+    let (status, _, r) = send(&h.router, req).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{r}");
+}
+
 #[tokio::test]
 async fn websocket_pushes_hello_health_stats_and_changes() {
     use futures::{SinkExt, StreamExt};
