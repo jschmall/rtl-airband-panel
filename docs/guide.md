@@ -126,8 +126,8 @@ isn't running yet, with a button to restart them all.
 
 **Passwords.** Icecast passwords and API keys show as dots. If you do not
 change the field, the panel keeps the value. To see the value, click
-**Show**. A copy of an output does not keep its password or its API key.
-Type it again in the copy.
+**Show**. If you copy an output while the field shows dots, the field in the
+copy is empty. Type the password or the API key again in the copy.
 
 ## Applying changes without a restart
 

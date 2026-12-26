@@ -20,9 +20,17 @@ pub struct LogClass {
 }
 
 /// Routine lines that would otherwise match a keyword: a normal shutdown
-/// ("Got signal 15, exiting") and icecast connecting.
-const ROUTINE: [&str; 6] =
-    ["got signal", "connecting to ", "connected to ", "deactivated successfully", "consumed ", "cleaning up"];
+/// ("Got signal 15, exiting", "Disabling device outputs") and icecast
+/// connecting.
+const ROUTINE: [&str; 7] = [
+    "got signal",
+    "disabling device outputs",
+    "connecting to ",
+    "connected to ",
+    "deactivated successfully",
+    "consumed ",
+    "cleaning up",
+];
 
 /// Keywords that mean the process (or a whole device) went down.
 const ERROR_WORDS: [&str; 11] = [
@@ -190,6 +198,16 @@ mod tests {
         assert_eq!(class(None, "dev01 rtl_airband[812]: RTLSDR-Airband version v6.5.0 starting"), None);
         assert_eq!(class(None, "dev01 rtl_airband[812]: Connecting to example:8000/tower..."), None);
         assert_eq!(class(None, "dev01 rtl_airband[812]: Got signal 15, exiting"), None);
+    }
+
+    #[test]
+    fn normal_stop_without_json_is_routine() {
+        // rtl_airband writes this at the info level each time that it stops.
+        assert_eq!(class(None, "dev01 rtl_airband[812]: Disabling device outputs"), None);
+        // These are problems, so they stay.
+        let warn = Some((LogSeverity::Warning, true));
+        assert_eq!(class(None, "dev01 rtl_airband[812]: Disabling mixer 'm1' - all inputs died"), warn);
+        assert_eq!(class(None, "dev01 rtl_airband[812]: RTLSDR device #0: async read failed, disabling"), warn);
     }
 
     #[test]
