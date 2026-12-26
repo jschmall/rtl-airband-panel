@@ -5,6 +5,21 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project doesn't publish to a registry, so versions are tracked via git tags
 (`vX.Y.Z`) rather than npm releases. Versions before 0.3.0 predate this file.
 
+## [0.6.94] - 2026-12-26
+
+### Changed
+
+- The `serde` libraries change from 1.0.229 to 1.0.230. The author withdrew version 1.0.229 because
+  it caused build problems with Rust 1.70 and earlier. It was not a security problem.
+
+### Fixed
+
+- **A copied output does not show dots for a password that it does not have.** The password or the
+  API key of the copy is now empty, and you can see that you must type it. This applies to Icecast,
+  Broadcastify Calls and rdio-scanner, and to copies of a channel, a device or a mixer.
+- **A normal stop does not add a warning to the Errors page.** Without JSON logs, the page showed
+  "Disabling device outputs" each time that an instance stopped or restarted.
+
 ## [0.6.92] - 2026-12-26
 
 ### Changed

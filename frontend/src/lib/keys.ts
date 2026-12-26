@@ -1,4 +1,5 @@
 import type { RtlAirbandConfig } from "../types/config.js";
+import { REDACTED_SECRET_PLACEHOLDER } from "./secrets.js";
 
 /**
  * React needs a stable `key` per list item to keep each item's own component
@@ -98,6 +99,21 @@ function markCopiedMatchIndicesDeep(value: unknown): void {
 }
 
 /**
+ * The backend never gives a copy the original's saved secret (see NO_MATCH), so
+ * a copied placeholder would show dots for a password that gets saved empty.
+ * Clear it, so the empty field asks for a value. A secret the user typed or
+ * revealed is real text and stays in the copy.
+ */
+function clearRedactedSecretsDeep(value: unknown): void {
+  if (value === null || typeof value !== "object") return;
+  const record = value as Record<string, unknown>;
+  for (const [key, v] of Object.entries(record)) {
+    if (v === REDACTED_SECRET_PLACEHOLDER) record[key] = "";
+    else clearRedactedSecretsDeep(v);
+  }
+}
+
+/**
  * Deep-copies an item for a "Duplicate" button, with fresh identity keys
  * throughout (including any nested objects/arrays, e.g. an output's
  * rdio_scanner block) — a duplicate is a distinct item going forward, not an
@@ -108,11 +124,13 @@ function markCopiedMatchIndicesDeep(value: unknown): void {
  *
  * Also marks any `_matchIndex` found anywhere in the copy as NO_MATCH
  * (unlike UI_KEY, it's a plain field the JSON round-trip would otherwise
- * faithfully carry over) — see markCopiedMatchIndicesDeep.
+ * faithfully carry over) — see markCopiedMatchIndicesDeep — and clears any
+ * masked secret — see clearRedactedSecretsDeep.
  */
 export function cloneWithNewUiKeys<T>(item: T): T {
   const cloned = JSON.parse(JSON.stringify(item)) as T;
   markCopiedMatchIndicesDeep(cloned);
+  clearRedactedSecretsDeep(cloned);
   return assignUiKeysDeep(cloned);
 }
 
