@@ -52,7 +52,7 @@
 #                        Blog V4 dongles; the prebuilt one does.
 #   --prebuilt-rtl-airband
 #                        Use the prebuilt rtl_airband (the default; it has NFM
-#                        and rdio-scanner upload, not SoapySDR or PulseAudio)
+#                        and call uploads, not SoapySDR or PulseAudio)
 #   --with-nfm, --without-nfm
 #   --with-rdio-scanner, --without-rdio-scanner
 #   --with-soapysdr, --without-soapysdr
@@ -402,7 +402,7 @@ if [ "$bundle" -eq 1 ]; then
     [ ! -f "$BUILD_FILE" ] || airband_build=1
     if [ "$assume_yes" -eq 0 ] && [ -t 0 ] && [ -n "$source_tar" ] && [ -x "$here/bin/rtl_airband" ]; then
       step "Prebuilt rtl_airband, or build it with your own features?"
-      say "  1) Prebuilt: RTL-SDR, NFM and rdio-scanner upload (no SoapySDR, no PulseAudio)"
+      say "  1) Prebuilt: RTL-SDR, NFM, rdio-scanner and Broadcastify Calls upload (no SoapySDR, no PulseAudio)"
       say "  2) Build it here from the source in this release, choosing the features"
       say "     (a few minutes; installs build tools and libraries from your distribution)"
       say "     Note: your distribution's librtlsdr may not support RTL-SDR Blog V4 dongles."

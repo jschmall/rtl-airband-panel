@@ -229,9 +229,11 @@ build packages with apt or dnf after asking, passes the chosen `NFM`,
 binary's `Features:` line names each one requested, and records them in
 `/usr/local/lib/rtl-airband-panel/rtl_airband.build`, so an upgrade
 rebuilds with the same features (and skips the build when version and
-features are unchanged). A failed build installs nothing.
+features are unchanged). A failed build installs nothing. The installer does
+not set `BROADCASTIFY_CALLS`. Its CMake default is on, but CMake leaves it out
+if libcurl is not available.
 
-Bundled rtl_airband has NFM, rdio-scanner and RTL-SDR support (no Mirics:
+Bundled rtl_airband has NFM, rdio-scanner, Broadcastify Calls and RTL-SDR support (no Mirics:
 upstream v7.0.0 removed the driver); PulseAudio and SoapySDR are off (they need a sound server or runtime
 plugins, neither of which fits a static binary).
 

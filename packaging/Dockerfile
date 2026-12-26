@@ -77,7 +77,7 @@ RUN patch -p1 < /tmp/airband-static-drivers.patch
 RUN for l in config++ mp3lame shout curl fftw3f usb-1.0 rtlsdr; do rm -f /usr/lib/lib$l.so; done \
  && extra="$(pkg-config --static --libs shout libcurl libconfig++ fftw3f libusb-1.0) -lmp3lame" \
  && cmake -B build -DCMAKE_BUILD_TYPE=Release -DPLATFORM=generic \
-      -DNFM=ON -DRDIO_SCANNER=ON -DRTLSDR=ON -DPULSEAUDIO=OFF -DSOAPYSDR=OFF \
+      -DNFM=ON -DRDIO_SCANNER=ON -DBROADCASTIFY_CALLS=ON -DRTLSDR=ON -DPULSEAUDIO=OFF -DSOAPYSDR=OFF \
       -DBUILD_UNITTESTS=ON \
       -DCMAKE_EXE_LINKER_FLAGS="-static" \
       -DCMAKE_C_STANDARD_LIBRARIES="$extra" \

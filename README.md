@@ -112,7 +112,8 @@ Then open <http://localhost:3000> on that machine.
      when they next restart. Only a copy under `/usr/local` is replaced,
      never one from your system's packages.
 4. **Prebuilt `rtl_airband`, or build it here with your own features?**
-   The prebuilt one has RTL-SDR, narrowband FM and rdio-scanner uploads.
+   The prebuilt one supports RTL-SDR, narrowband FM, and uploads to rdio-scanner
+   and Broadcastify Calls.
    Building it here lets you add SoapySDR (Airspy, SDRplay, HackRF and
    other radios) or PulseAudio, or leave NFM or rdio-scanner out. The
    installer offers to install the compiler and libraries it needs (apt or
@@ -199,7 +200,7 @@ fork that tracks upstream and adds:
 
 - applying changes without a restart (the control socket)
 - live hardware health readings for the Hardware page
-- rdio-scanner call uploads
+- call uploads to rdio-scanner and Broadcastify Calls
 - combining channels from different SDRs into one mix (`mixer_remote`)
 - structured JSON logs, and a stats HTTP endpoint
 
@@ -213,7 +214,7 @@ ignores most of them, but a few (the `mixer_remote` output type, JSON
 logging) stop it from starting, so the panel blocks those.
 
 The bundled `rtl_airband` supports RTL-SDR dongles, with narrowband FM,
-rdio-scanner uploads and automatic PPM correction. It's built without
+uploads to rdio-scanner and Broadcastify Calls, and automatic PPM correction. It's built without
 PulseAudio and SoapySDR; if you need those, run the installer with
 `--build-rtl-airband --with-soapysdr` (or `--with-pulseaudio`), or answer
 "build it here" when it asks. Mirics dongles need an
