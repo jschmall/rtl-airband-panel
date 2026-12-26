@@ -10,26 +10,35 @@ Thanks for taking a look at rtl-airband-panel.
 
 ## Before you open a pull request
 
-- Run the checks from [DEVELOPMENT.md](./DEVELOPMENT.md#building-and-testing):
-  `cargo test --workspace`, `npm test --workspace=frontend`, clippy and
-  rustfmt.
-- Commit regenerated files with the change that caused them:
-  `frontend/src/generated` (from `cargo test`), and
-  `frontend/src/generated/wasm` (`scripts/build-wasm.sh`) if you changed
-  validation.
-- Parser changes need a fixture-based round-trip test. Fixtures must be
-  sanitized (no real hostnames, mountpoints or credentials).
-- UI changes: include a screenshot.
-- If you find a real bug while working on something else, fix it in the
-  same change and say so in the description.
+- Run `just check` and make sure that it passes. It does all the checks.
+  [DEVELOPMENT.md](./DEVELOPMENT.md#building-and-testing) tells you which
+  tools it uses.
+- Commit the generated files with the change that caused them:
+  - `cargo test` writes `frontend/src/generated`.
+  - `scripts/build-wasm.sh` writes `frontend/src/generated/wasm`. Run it if
+    you changed the source of the config parser or the validator.
+- If you change the parser, add a round-trip test that uses a fixture.
+  Remove real host names, mountpoints and passwords from fixtures.
+- If you change the UI, include a screenshot.
+- If you find a different bug during your work, open an issue for it.
 
-## Versioning and the changelog
+## Versions and the changelog
 
-Every commit bumps the version: the root and `frontend` `package.json` and
-the workspace `Cargo.toml` move together by one patch version, tagged
-`vX.Y.Z`. Every bump needs a matching [CHANGELOG.md](./CHANGELOG.md) entry
-in the same commit, in the existing format (`## [X.Y.Z] - date` with
-`Added`/`Changed`/`Fixed` subsections).
+Each commit increases the version by one patch number. These files contain
+the version:
+
+- `package.json` and `frontend/package.json`
+- `package-lock.json`
+- the workspace `Cargo.toml`
+- `Cargo.lock`
+
+Each new version has an entry in [CHANGELOG.md](./CHANGELOG.md) in the same
+commit. Use the format of the other entries: `## [X.Y.Z] - date`, then
+`Added`, `Changed` or `Fixed`.
+
+To find the next version, look at `master` and at the open pull requests.
+Do not use the highest tag, because many versions do not have a tag. Only
+the owner makes tags.
 
 ## Submitting
 

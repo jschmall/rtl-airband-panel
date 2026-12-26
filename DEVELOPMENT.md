@@ -75,15 +75,32 @@ That's one file with everything built in. To run it as a service, follow
 
 ## Building and testing
 
-Tools: Rust 1.85+, a C compiler (SQLite is bundled), Node.js 20+.
+You must have these tools:
+
+- Rust 1.85 or newer, with the `wasm32-unknown-unknown` target
+  (`rustup target add wasm32-unknown-unknown`)
+- a C compiler, because the build compiles SQLite
+- Node.js 20 or newer
+- [just](https://just.systems)
+
+Run all the checks before you open a pull request:
 
 ```bash
-npm ci
-cargo test --workspace          # Rust crates (also regenerates frontend/src/generated)
-npm test --workspace=frontend   # frontend unit tests
-cargo clippy --workspace --all-targets -- -D warnings
-cargo fmt --all --check
+just check
 ```
+
+It stops at the first check that fails. You can also run one check:
+
+| Command | What it does |
+|---|---|
+| `just versions` | Makes sure that all the version numbers agree, and that the changelog has an entry |
+| `just validator` | Makes sure that the browser validator is not older than its source |
+| `just fmt` | Does a check of the Rust format |
+| `just frontend` | Runs the frontend tests, the TypeScript check and the frontend build |
+| `just clippy` | Runs clippy. A warning is an error |
+| `just test` | Runs the Rust tests. They also write `frontend/src/generated` |
+| `just types` | Runs the Rust tests, then makes sure that git has the TypeScript types that they wrote |
+| `just wasm` | Makes sure that the browser validator compiles |
 
 Release build (what users run):
 
@@ -102,8 +119,9 @@ they don't. Whole pages render through `renderPage` in
 with the api client mocked by `vi.mock`; see
 `frontend/test/pages/InstanceEditPage.test.tsx`.
 
-CI (`.github/workflows/ci.yml`) runs a `frontend` job (tests, build) and a
-`rust` job (fmt, clippy, tests, generated-type drift, wasm build).
+CI (`.github/workflows/ci.yml`) runs the same checks on GitHub.
+Pull requests from the main repository do not go to GitHub, so CI sees their
+changes only after the merge. Before the merge, use `just check`.
 
 ### Things that go stale silently
 
@@ -111,18 +129,23 @@ CI (`.github/workflows/ci.yml`) runs a `frontend` job (tests, build) and a
   Build the frontend before `cargo build --release`, and rebuild the binary
   after any frontend change. Debug builds read `frontend/dist` from disk at
   runtime, which hides this during development.
-- **`frontend/src/generated/*.ts`** are written by `cargo test` from the
-  `#[derive(TS)]` types (ts-rs; the output directory is set in
-  `.cargo/config.toml`). Commit the regenerated files with the Rust change
-  that caused them; CI fails on drift. The UI imports them through
-  `frontend/src/types/config.ts`, which also re-adds each output variant's
-  `type` tag.
-- **`frontend/src/generated/wasm`** is the browser validator. Rebuild it
-  with `scripts/build-wasm.sh` after any change to validation (needs
-  `rustup target add wasm32-unknown-unknown` and
-  `cargo install wasm-bindgen-cli --version 0.2.129 --locked`). CI only
-  checks that it builds. A rebuild from a clean cache changes the .wasm
-  bytes even without source changes; don't commit byte-only churn.
+- **`frontend/src/generated/*.ts`:** `cargo test` writes these files from the
+  `#[derive(TS)]` types. The tool is ts-rs, and `.cargo/config.toml` sets the
+  output folder. Commit the new files with the Rust change that caused them.
+  If you do not, `just check` and CI fail. The UI imports the types through
+  `frontend/src/types/config.ts`, which also adds the `type` tag of each
+  output variant again.
+- **`frontend/src/generated/wasm`** is the browser validator. Run
+  `scripts/build-wasm.sh` after each change in the `src` folder of
+  `airband-config`, `airband-validate` or `airband-wasm`. The script uses
+  `wasm-bindgen`. To install it, run
+  `cargo install wasm-bindgen-cli --version 0.2.129 --locked`.
+  - The script also writes `sources.sha256`, with a checksum of each source
+    file and of the result. If the checksums do not agree, `just check` and
+    CI fail.
+  - The checksums do not include the dependencies in `Cargo.lock`.
+  - A new version number or a different compiler changes the bytes of the
+    `.wasm` file. If the source did not change, do not commit a new file.
 
 Never hand-edit anything under `frontend/src/generated`.
 

@@ -18,6 +18,9 @@ jobs:
           cache: npm
 
       - run: npm ci
+      - run: node scripts/check-versions.mjs
+      - name: Check the browser validator is not older than its source
+        run: scripts/wasm-stamp.sh check
       - run: npm test --workspace=frontend
       - run: npm run build --workspace=frontend
 
