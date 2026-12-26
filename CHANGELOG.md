@@ -5,6 +5,23 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project doesn't publish to a registry, so versions are tracked via git tags
 (`vX.Y.Z`) rather than npm releases. Versions before 0.3.0 predate this file.
 
+## [0.6.91] - 2026-12-26
+
+### Added
+
+- **The Errors page shows which output is too slow.** RTLSDR-Airband v7.9.0 and later write a log
+  line if an output stops all outputs for 100 ms or longer. The page shows this line also if the
+  instance does not have JSON logs. For each output, it adds a maximum of one entry in a minute.
+  The entry has a link to the steps that correct the problem.
+- The Statistics page shows how frequently an output was too slow, if the value is more than 0.
+- **Broadcastify Calls results.** The Statistics page shows the number of calls that rtl_airband
+  sent, and the number that failed. It shows only the values that are more than 0. The Errors page
+  shows the failures and how to correct them.
+
+### Changed
+
+- The help for "Outputs are too slow" tells you that audio is lost only after 125 ms.
+
 ## [0.6.90] - 2026-12-24
 
 ### Added

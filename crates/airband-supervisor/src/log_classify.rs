@@ -40,7 +40,7 @@ const ERROR_WORDS: [&str; 11] = [
     "auto_ppm disabled",
 ];
 
-const WARNING_WORDS: [&str; 24] = [
+const WARNING_WORDS: [&str; 31] = [
     "error",
     "fail",
     "cannot",
@@ -68,6 +68,15 @@ const WARNING_WORDS: [&str; 24] = [
     // fork v7.4.1's metadata worker couldn't set up a target (LOG_WARNING); the
     // rest of the line is libshout's own text, which may match nothing above.
     "icecast metadata for",
+    // fork v7.9.0: an output stopped all outputs for 100 ms or longer.
+    "output thread held",
+    // fork v7.9.0's broadcastify_calls lines with none of the words above.
+    "has no slot",
+    "unexpected answer",
+    "s time window",
+    "upload queue full",
+    "does not take calls",
+    "not sent before shutdown",
 ];
 
 /// The severity to log a line under, or None for a routine line.
@@ -129,6 +138,34 @@ mod tests {
             ),
             warning
         );
+    }
+
+    #[test]
+    fn fork_v7_9_lines_without_json() {
+        let warning = Some((LogSeverity::Warning, true));
+        for m in [
+            "Output thread held for 1912 ms (CPU 3 ms) from 14:03:09.128 PST by file output 1 of device 0 channel 2 (154.265 MHz): directory 2 ms, open 1902 ms",
+            "Output thread held for 130 ms (CPU 3 ms) from 14:03:09.128 PST by all outputs together, no single one was slow",
+            "broadcastify_calls: system 1234 cannot upload: \"1 Invalid-API-Key\". Its uploads stop until its settings change or the program restarts",
+            "broadcastify_calls: system 1234 has no slot 5: \"1 x\". Uploads for this slot stop until its settings change or the program restarts",
+            "broadcastify_calls: could not check the credentials of system 1234: x",
+            "broadcastify_calls: unexpected answer to the credential check of system 1234: \"x\"",
+            "broadcastify_calls: call on slot 1 of system 1234 is outside the 15 s time window (x). Check the clock (NTP) and the network",
+            "broadcastify_calls: upload queue full, dropping the oldest call",
+            "broadcastify_calls: call on slot 1 of system 1234 refused: \"1 x\"",
+            "broadcastify_calls: Broadcastify does not take calls now: \"1 x\"",
+            "broadcastify_calls: could not register a call on slot 1 of system 1234: x",
+            "broadcastify_calls: could not send the audio of a call on slot 1 of system 1234 after 3 attempt(s), http=503",
+            "broadcastify_calls: 2 call(s) were not sent before shutdown",
+        ] {
+            assert_eq!(class(None, &format!("dev01 rtl_airband[812]: {m}")), warning, "{m}");
+        }
+        for m in [
+            "broadcastify_calls: the credentials of system 1234 are good",
+            "broadcastify_calls: uploads work on slot 1 of system 1234, sent a call of 3.2 s",
+        ] {
+            assert_eq!(class(None, &format!("dev01 rtl_airband[812]: {m}")), None, "{m}");
+        }
     }
 
     #[test]

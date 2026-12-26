@@ -225,6 +225,35 @@ export const ERROR_GUIDE: readonly GuideEntry[] = [
   },
 
   // ---- Streaming & outputs ----
+  // Before icecast: these lines can end with curl's "Could not connect to server".
+  {
+    id: "broadcastify-calls",
+    category: "Streams and outputs",
+    title: "Broadcastify Calls upload problems",
+    summary: "rtl_airband could not send a call to Broadcastify Calls. The other outputs continue.",
+    causes: [
+      "The system ID, the API key or the slot is incorrect.",
+      "The upload style of the node is not \"Generic\".",
+      "The clock of the computer is incorrect. Broadcastify refuses a call that is more than 15 seconds late.",
+      "The network is slow, or Broadcastify does not accept calls at this time.",
+    ],
+    fixes: [
+      "Compare the system ID, the API key and the slot with the page of your node on broadcastify.com.",
+      "If the log shows \"cannot upload\" or \"has no slot\", the uploads stop. Correct the settings and apply the change. If you changed the node, restart the instance.",
+      "Make sure that the clock is synchronized. Use `timedatectl`.",
+      "Make sure that this computer can connect to the internet.",
+    ],
+    match: {
+      metrics: [
+        "broadcastify_calls_rejected_count",
+        "broadcastify_calls_late_count",
+        "broadcastify_calls_queue_drop_count",
+        "broadcastify_calls_register_failure_count",
+        "broadcastify_calls_audio_failure_count",
+      ],
+      patterns: [/broadcastify_calls: (?!lame_)/i],
+    },
+  },
   {
     id: "icecast",
     category: "Streams and outputs",
@@ -267,7 +296,7 @@ export const ERROR_GUIDE: readonly GuideEntry[] = [
     id: "output-overrun",
     category: "Streams and outputs",
     title: "Outputs are too slow",
-    summary: "An output was too slow for the audio, and some audio is lost.",
+    summary: "An output was too slow. If it stops the other outputs for more than 125 ms, audio is lost.",
     causes: [
       "The rtl_airband version is before fork v7.2.0, and the sample rate is less than 2.56 MSPS. The SDR then sends too much data at one time.",
       "The rtl_airband version is before fork v7.4.1. A slow Icecast server or disk can then stop all the outputs for a short time.",
@@ -276,10 +305,11 @@ export const ERROR_GUIDE: readonly GuideEntry[] = [
     ],
     fixes: [
       "Use the rtl_airband version that comes with the panel. Keep the \"USB transfer size\" field empty.",
+      "Find the log line that starts with \"Output thread held\". It shows the slow output. rtl_airband v7.9.0 and later write this line.",
       "Look for file errors or stream errors at the same time. Usually, they are the cause.",
       "Examine the CPU load and the disk speed.",
     ],
-    match: { metrics: ["output_overrun_count"], patterns: [/queue overrun/i] },
+    match: { metrics: ["output_overrun_count"], patterns: [/queue overrun/i, /Output thread held/i] },
   },
   {
     id: "udp-stream",

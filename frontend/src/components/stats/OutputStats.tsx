@@ -47,7 +47,8 @@ interface OutputGroup {
  * pattern). Drives the collapsed card's "N output failures" flag, same
  * exclusions as the landing-page outputFailureTotal rollup: backlog-exceeded
  * is a subset of disconnect, pulse underflow/overflow are expected under
- * normal load. Also used to catch the rdio_scanner_* counters, which are
+ * normal load, and output_slow_count is about the same event as an output
+ * overrun. Also used to catch the rdio_scanner_* and broadcastify_calls_* counters, which are
  * process-wide and may carry no `output` label at all.
  */
 const OUTPUT_FAILURE_METRICS = new Set([
@@ -58,7 +59,24 @@ const OUTPUT_FAILURE_METRICS = new Set([
   "pulse_disconnect_count",
   "rdio_scanner_queue_drop_count",
   "rdio_scanner_upload_failure_count",
+  "broadcastify_calls_rejected_count",
+  "broadcastify_calls_late_count",
+  "broadcastify_calls_queue_drop_count",
+  "broadcastify_calls_register_failure_count",
+  "broadcastify_calls_audio_failure_count",
 ]);
+
+/** Counters of successful work: a high value is good, so it is not amber. */
+const SUCCESS_METRICS = new Set(["broadcastify_calls_uploaded_count", "broadcastify_calls_duplicate_count"]);
+
+/**
+ * Counters that rtl_airband writes for every output, or on every instance
+ * whose build has the function. A 0 says nothing there, so it has no row and
+ * makes no card.
+ */
+function isHiddenAtZero(metric: string): boolean {
+  return metric === "output_slow_count" || metric.startsWith("broadcastify_calls_");
+}
 
 /**
  * True for any sample OutputStats groups into a card, so callers (the Stats
@@ -71,7 +89,7 @@ export function isOutputCounterSample(sample: StatSample): boolean {
   if (sample.metric === "output_overrun_count" || sample.metric === "buffer_overflow_count" || sample.metric === "buffer_underrun_count") {
     return false;
   }
-  return sample.labels["output"] !== undefined || OUTPUT_FAILURE_METRICS.has(sample.metric);
+  return sample.labels["output"] !== undefined || OUTPUT_FAILURE_METRICS.has(sample.metric) || SUCCESS_METRICS.has(sample.metric);
 }
 
 function buildOutputGroups(samples: StatSample[], lookups: MixerLookups): OutputGroup[] {
@@ -86,6 +104,7 @@ function buildOutputGroups(samples: StatSample[], lookups: MixerLookups): Output
   };
 
   for (const sample of samples) {
+    if (sample.value === 0 && isHiddenAtZero(sample.metric)) continue;
     const mixerIndex = sample.labels["mixer"];
 
     if (mixerIndex !== undefined) {
@@ -114,7 +133,7 @@ function buildOutputGroups(samples: StatSample[], lookups: MixerLookups): Output
     }
 
     const output = sample.labels["output"];
-    if (output === undefined && !OUTPUT_FAILURE_METRICS.has(sample.metric)) continue;
+    if (output === undefined && !OUTPUT_FAILURE_METRICS.has(sample.metric) && !SUCCESS_METRICS.has(sample.metric)) continue;
 
     const device = sample.labels["device"];
     const channel = sample.labels["channel"];
@@ -233,7 +252,7 @@ function OutputGroupCard({ group }: { group: OutputGroup }) {
                       )}
                     </td>
                     <td className="py-1 pr-4">{counter.output}</td>
-                    <td className={`py-1 pr-4 text-right tabular-nums ${counter.value > 0 ? "font-semibold text-amber-300" : ""}`}>
+                    <td className={`py-1 pr-4 text-right tabular-nums ${counter.value > 0 && !SUCCESS_METRICS.has(counter.metric) ? "font-semibold text-amber-300" : ""}`}>
                       {counter.value}
                     </td>
                   </tr>

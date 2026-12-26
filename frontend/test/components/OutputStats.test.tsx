@@ -154,3 +154,39 @@ describe("OutputStats", () => {
     expect(screen.getByText("PulseAudio overflows")).toBeInTheDocument();
   });
 });
+
+describe("OutputStats: counters that rtl_airband v7.9.0 always writes", () => {
+  const slow = (value: number, channel = "0") => sample("output_slow_count", { device: "0", channel, output: "0" }, value);
+  const calls = (name: string, value: number) => sample(`broadcastify_calls_${name}_count`, {}, value);
+
+  it("shows nothing for them at 0, here or in the other table", () => {
+    const samples = [slow(0), calls("uploaded", 0), calls("duplicate", 0), calls("rejected", 0), calls("audio_failure", 0)];
+    const { container } = render(<OutputStats samples={samples} mixerLookups={EMPTY_LOOKUPS} />);
+    expect(container).toBeEmptyDOMElement();
+    expect(samples.every(isOutputCounterSample)).toBe(true);
+  });
+
+  it("shows a slow output, but not as a failure", async () => {
+    const user = userEvent.setup();
+    render(<OutputStats samples={[slow(3), slow(0, "1")]} mixerLookups={EMPTY_LOOKUPS} />);
+    await openOutputStats(user);
+    expect(screen.queryByText("Device 0, Channel 1")).not.toBeInTheDocument();
+    const card = screen.getByRole("button", { name: /Device 0, Channel 0/ });
+    expect(summaryText(card)).toMatch(/^0 output failures/);
+    await user.click(card);
+    expect(screen.getByText("Slow output events")).toBeInTheDocument();
+  });
+
+  it("counts the calls that failed, not the calls that were sent", async () => {
+    const user = userEvent.setup();
+    render(<OutputStats samples={[calls("uploaded", 40), calls("late", 2), calls("rejected", 0)]} mixerLookups={EMPTY_LOOKUPS} />);
+    await openOutputStats(user);
+    const card = screen.getByRole("button", { name: /Full instance/ });
+    expect(summaryText(card)).toMatch(/^2 output failures/);
+    await user.click(card);
+    expect(screen.getByText("Calls sent to Broadcastify").closest("tr")).toHaveTextContent("40");
+    expect(screen.getByText("40")).not.toHaveClass("text-amber-300");
+    expect(screen.getByText("2", { selector: "td" })).toHaveClass("text-amber-300");
+    expect(screen.queryByText("Calls that Broadcastify refused")).not.toBeInTheDocument();
+  });
+});
