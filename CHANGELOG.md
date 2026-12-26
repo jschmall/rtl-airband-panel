@@ -5,6 +5,20 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project doesn't publish to a registry, so versions are tracked via git tags
 (`vX.Y.Z`) rather than npm releases. Versions before 0.3.0 predate this file.
 
+## [0.6.92] - 2026-12-26
+
+### Changed
+
+- **The bundled rtl_airband changes from fork v7.7.0 to v7.9.0.** The panel already has all the new
+  settings: `ppm_reference` (0.6.88) and the `broadcastify_calls` output (0.6.90).
+  - A channel can stay out of automatic correction (v7.8.0).
+  - An output can send calls to Broadcastify Calls (v7.9.0). The prebuilt rtl_airband has this
+    function. If you build rtl_airband with the installer, it has the function when libcurl is
+    available. There is a new CMake option, `BROADCASTIFY_CALLS`, but no new library.
+  - rtl_airband writes a log line and a counter if an output stops all outputs for 100 ms or
+    longer (v7.9.0).
+  - Uploads to rdio-scanner now start if the first `rdio_scanner` output is added live (v7.8.0).
+
 ## [0.6.91] - 2026-12-26
 
 ### Added
