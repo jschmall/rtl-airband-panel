@@ -15,4 +15,5 @@ export default function init(input?: unknown): Promise<unknown>;
 export function validate(config_json: string): string;
 export function validate_for(config_json: string, features_json: string): string;
 DTS
+scripts/wasm-stamp.sh write
 ls -l frontend/src/generated/wasm

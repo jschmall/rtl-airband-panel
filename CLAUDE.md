@@ -95,7 +95,9 @@ cases as ordinary tests).
   `frontend/src/types/config.ts`) -- never hand-edit them, and commit the
   regenerated files with the Rust change that caused them (CI fails on
   drift). Rebuild `frontend/src/generated/wasm` with
-  `scripts/build-wasm.sh` after any validation change.
+  `scripts/build-wasm.sh` after any change in the `src` folder of
+  airband-config, airband-validate or airband-wasm. `just check` and CI fail
+  if you do not.
 - The sudo `UnitManager` issues exactly the argv
   `deploy/rtl-airband-panel.sudoers` allows (sudo matches literally); a
   test pins them together. Change both or neither.
@@ -128,21 +130,18 @@ Confirm which branch new work targets before the first commit.
 - Every parser change needs a fixture-based round-trip test before
   it's considered done.
 - Screenshot UI changes in a real (headless) browser before committing.
-- Every commit bumps the version — package.json (root + frontend) and the
-  workspace Cargo.toml (`[workspace.package] version`) move in lockstep by
-  one patch version on every commit, no exceptions for "small" changes.
-  Never commit without bumping.
-- Version tags are a single global namespace across all branches. Before
-  every bump on any branch, check the highest existing tag
-  (`git tag --sort=-v:refname | head -1`) and use the next free number, not
-  just current-branch-version + 1. A merge into master gets its own fresh
-  version.
-- Every version bump requires a matching CHANGELOG.md entry in the same
-  commit — never bump versions (package.json + Cargo.toml) without adding an
-  entry above the previous one, following the existing format (## [X.Y.Z] - date,
-  Added/Changed/Fixed subsections). A version bump with no changelog entry
-  is an incomplete change, not a shortcut.
-- Every commit that bumps the version also gets a matching `vX.Y.Z` git
-  tag, pushed alongside the commit — tags are the versioning source of
-  truth per the project's docs, so a bump without a tag silently breaks
-  that.
+- Run `just check` before you open a PR. It does all the checks of CI.
+  If a check fails, correct the cause. Do not skip the check.
+- Each commit increases the version by one patch number, also for a small
+  change. The version is in package.json (root and frontend),
+  package-lock.json, the workspace Cargo.toml (`[workspace.package] version`)
+  and Cargo.lock. `just versions` makes sure that they agree.
+- To find the next version, look at the version on `origin/master`, in the
+  open PRs and in the pushed branches. Use the next number after the highest
+  one. Do not use the highest git tag: many versions do not have a tag.
+- The merge commit of a PR does not get its own version.
+- Each new version has a CHANGELOG.md entry in the same commit. Put it above
+  the previous entry and use the same format (`## [X.Y.Z] - date`, then
+  Added/Changed/Fixed).
+- Only the owner makes tags. Do not make or push a tag. If a version must
+  have a release, ask the owner for the tag `vX.Y.Z` and give the commit.

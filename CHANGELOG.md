@@ -5,6 +5,21 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this
 project doesn't publish to a registry, so versions are tracked via git tags
 (`vX.Y.Z`) rather than npm releases. Versions before 0.3.0 predate this file.
 
+## [0.6.93] - 2026-12-26
+
+### Added
+
+- **`just check` runs all the checks with one command.** Run it before you open a pull request. It
+  does the checks of CI, and these two new checks. CI also does them now.
+  - All the version numbers agree, and the changelog has an entry for the version.
+  - The browser validator is not older than its Rust source. Before, a change to the validator
+    without a new build did not cause an error.
+
+### Changed
+
+- The rules for contributors tell you how to find the next version number: look at `master` and at
+  the open pull requests, not at the highest tag. Only the owner makes tags.
+
 ## [0.6.92] - 2026-12-26
 
 ### Changed
